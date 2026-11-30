@@ -1,0 +1,3446 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ATLANDIS V2 — Round Console × Deep-Shaft Launch Bay</title>
+<style>
+  :root {
+    --panel: rgba(255, 255, 255, 0.84);
+    --border: rgba(15, 65, 110, 0.16);
+    --accent: #0ea5e9;
+    --teal: #0d9488;
+    --text: #0f2942;
+    --muted: #4b6b86;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #87cefa;
+    color: var(--text);
+    font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    user-select: none;
+  }
+  #canvas-container {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* True cinema pitch-black cold-open overlay */
+  #blackOverlay {
+    position: fixed;
+    inset: 0;
+    background: #000000;
+    z-index: 15;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.22s ease;
+  }
+  #blackOverlay.active {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  #blackOverlay .code-line {
+    font-family: "Consolas", "Courier New", monospace;
+    font-size: 13px;
+    letter-spacing: 0.28em;
+    color: rgba(251, 146, 60, 0.92);
+    text-transform: uppercase;
+  }
+  #blackOverlay .sub-line {
+    font-family: "Consolas", "Courier New", monospace;
+    font-size: 11px;
+    letter-spacing: 0.22em;
+    color: rgba(148, 163, 184, 0.85);
+  }
+
+  /* Cinematic anamorphic letterboxing bars */
+  .cinema-bar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    height: 0;
+    background: #000000;
+    z-index: 14;
+    pointer-events: none;
+    transition: height 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .cinema-bar.top { top: 0; }
+  .cinema-bar.bottom { bottom: 0; }
+  body.cinematic .cinema-bar { height: 64px; }
+
+  #cinemaVignette {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 12;
+    opacity: 0;
+    background: radial-gradient(circle at center, rgba(0,0,0,0) 45%, rgba(0,0,0,0.68) 100%);
+    transition: opacity 0.3s ease;
+  }
+  body.cinematic #cinemaVignette { opacity: 1; }
+
+  #cinemaBanner {
+    position: fixed;
+    bottom: 80px;
+    left: 50%;
+    transform: translateX(-50%) translateY(8px);
+    padding: 8px 22px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: 0.20em;
+    opacity: 0;
+    pointer-events: none;
+    z-index: 16;
+    transition: opacity 0.2s ease, transform 0.2s ease;
+    white-space: nowrap;
+  }
+  #cinemaBanner.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+  #cinemaBanner.storm {
+    background: rgba(6, 10, 16, 0.82);
+    border: 1px solid rgba(251, 146, 60, 0.72);
+    color: #fed7aa;
+    box-shadow: 0 0 28px rgba(251, 146, 60, 0.28);
+  }
+  #cinemaBanner.sunny {
+    top: 22px;
+    bottom: auto;
+    background: rgba(255, 255, 255, 0.94);
+    border: 1px solid rgba(14, 165, 233, 0.55);
+    color: #0369a1;
+    box-shadow: 0 10px 28px rgba(14, 165, 233, 0.24);
+  }
+
+  .hud-header {
+    position: fixed;
+    top: 16px;
+    left: 18px;
+    padding: 12px 16px;
+    background: var(--panel);
+    backdrop-filter: blur(12px);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    box-shadow: 0 8px 24px rgba(15, 55, 95, 0.10);
+    pointer-events: none;
+    z-index: 10;
+    transition: opacity 0.25s ease;
+  }
+  body.cinematic .hud-header,
+  body.cinematic .hint-box,
+  body.cinematic .hud-controls {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .hud-header h1 {
+    font-size: 16px;
+    letter-spacing: 0.22em;
+    font-weight: 800;
+    color: #0b2540;
+  }
+  .hud-header p {
+    margin-top: 3px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 8px;
+    font-size: 11px;
+    font-weight: 600;
+    color: #0369a1;
+    background: rgba(14, 165, 233, 0.12);
+    border: 1px solid rgba(14, 165, 233, 0.28);
+    padding: 3px 9px;
+    border-radius: 999px;
+  }
+  .status-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #0ea5e9;
+  }
+
+  .hint-box {
+    position: fixed;
+    top: 16px;
+    right: 18px;
+    padding: 10px 14px;
+    background: var(--panel);
+    backdrop-filter: blur(12px);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: 0 8px 24px rgba(15, 55, 95, 0.10);
+    font-size: 11px;
+    line-height: 1.75;
+    color: var(--muted);
+    z-index: 10;
+    transition: opacity 0.25s ease;
+  }
+  .hint-box kbd {
+    display: inline-block;
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: rgba(15, 41, 66, 0.08);
+    border: 1px solid rgba(15, 41, 66, 0.18);
+    color: var(--text);
+    font-family: monospace;
+    font-size: 10px;
+    font-weight: 700;
+  }
+
+  #btnSkipCinema {
+    position: fixed;
+    top: 16px;
+    right: 22px;
+    z-index: 18;
+    cursor: pointer;
+    border: 1px solid rgba(15, 23, 42, 0.14);
+    background: rgba(255, 255, 255, 0.86);
+    color: #0f172a;
+    font-family: "Consolas", "Courier New", monospace; /* same face as the S1 title / boot log */
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.24em;
+    padding: 6px 12px 6px 15px;
+    border-radius: 999px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s ease;
+  }
+  body.cinematic #btnSkipCinema {
+    opacity: 0.85;
+    pointer-events: auto;
+  }
+  #btnSkipCinema:hover { opacity: 1; background: #ffffff; }
+  /* ?export=1 : clean frame for video capture */
+  body.export-mode #btnSkipCinema, body.export-mode .hud-controls { display: none !important; }
+
+  /* Director's Debug Timeline Scrubber Bar */
+  #debugTimeline {
+    position: fixed;
+    left: 50%;
+    bottom: 10px;
+    transform: translateX(-50%);
+    width: min(920px, calc(100vw - 24px));
+    background: rgba(10, 16, 26, 0.92);
+    backdrop-filter: blur(14px);
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    border-radius: 14px;
+    padding: 10px 14px;
+    color: #e2e8f0;
+    z-index: 30;
+    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.48);
+    display: none;
+    flex-direction: column;
+    gap: 8px;
+    font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  }
+  #debugTimeline.open { display: flex; }
+  .dbg-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .dbg-group {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+  .dbg-btn {
+    cursor: pointer;
+    border: 1px solid rgba(148, 163, 184, 0.30);
+    background: rgba(30, 41, 59, 0.85);
+    color: #f1f5f9;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 5px 9px;
+    border-radius: 7px;
+    transition: all 0.14s ease;
+    white-space: nowrap;
+  }
+  .dbg-btn:hover { border-color: #38bdf8; background: rgba(56, 189, 248, 0.22); }
+  .dbg-btn.active { border-color: #38bdf8; background: #0284c7; color: #fff; }
+  .dbg-readout {
+    font-family: "Consolas", monospace;
+    font-size: 12px;
+    color: #7dd3fc;
+    background: rgba(15, 23, 42, 0.9);
+    border: 1px solid rgba(56, 189, 248, 0.25);
+    padding: 4px 10px;
+    border-radius: 7px;
+  }
+  .dbg-slider-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  #dbgScrubber {
+    width: 100%;
+    accent-color: #38bdf8;
+    cursor: pointer;
+    height: 6px;
+  }
+  .dbg-shots {
+    display: grid;
+    grid-template-columns: 10.1fr 28.4fr 19.3fr 19.3fr 12.8fr;
+    gap: 0;
+  }
+  .dbg-shot-pill {
+    margin: 0 2px;
+    min-width: 0;
+    cursor: pointer;
+    border: 1px solid rgba(148, 163, 184, 0.24);
+    background: rgba(30, 41, 59, 0.72);
+    color: #cbd5e1;
+    font-size: 10px;
+    font-weight: 600;
+    padding: 4px 5px;
+    border-radius: 6px;
+    text-align: center;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    transition: all 0.14s ease;
+  }
+  .dbg-shot-pill:hover { border-color: #38bdf8; color: #fff; }
+  .dbg-shot-pill.current {
+    background: rgba(251, 146, 60, 0.28);
+    border-color: #fb923c;
+    color: #ffedd5;
+  }
+  .dbg-shot-pill.sunny.current {
+    background: rgba(14, 165, 233, 0.35);
+    border-color: #38bdf8;
+    color: #ffffff;
+  }
+  body.debug-open .hud-controls { bottom: 132px; }
+  body.cinematic.debug-open #cinemaBanner { bottom: 138px; }
+
+  /* ---- Bottom-left terminal boot log (cinematic only) ---- */
+  #bootLog {
+    position: fixed;
+    left: 34px;
+    bottom: 86px;
+    width: min(900px, calc(100vw - 68px));
+    z-index: 15;
+    pointer-events: none;
+    font-family: "Consolas", "Courier New", monospace; /* same face as the S1 title card */
+    font-size: 15px;
+    line-height: 1.6;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: rgba(214, 236, 255, 0.92);
+    text-shadow: 0 0 6px rgba(56, 189, 248, 0.35), 0 1px 2px rgba(0, 0, 0, 0.9);
+    white-space: pre;
+    opacity: 0;
+    transition: opacity 0.5s ease;
+  }
+  #bootLog.on { opacity: 1; }
+  body.debug-open #bootLog { bottom: 146px; }
+  #bootLog .ts { color: rgba(125, 160, 190, 0.62); }
+  #bootLog .ok { color: #4ade80; }
+  #bootLog .hi { color: #7dd3fc; }
+  #bootLog .warn { color: #fdba74; }
+  #bootLog .big { font-size: 21px; font-weight: 700; letter-spacing: 0.24em; }
+  #bootLog .cur { display: inline-block; width: 0.6em; height: 1.05em; vertical-align: -0.15em;
+    background: rgba(214, 236, 255, 0.9); animation: bootBlink 1s steps(1) infinite; }
+  @keyframes bootBlink { 50% { opacity: 0; } }
+  @media (max-width: 640px) { #bootLog { left: 16px; font-size: 11px; } #bootLog .big { font-size: 14px; } }
+
+  .hud-controls {
+    position: fixed;
+    bottom: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 14px;
+    background: var(--panel);
+    backdrop-filter: blur(12px);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    box-shadow: 0 8px 28px rgba(15, 55, 95, 0.12);
+    max-width: calc(100vw - 24px);
+    z-index: 11;
+    transition: opacity 0.25s ease;
+  }
+
+  .ctrl-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 6px;
+  }
+  .divider {
+    width: 1px;
+    height: 20px;
+    background: rgba(15, 41, 66, 0.14);
+    margin: 0 3px;
+  }
+  button.btn {
+    cursor: pointer;
+    border: 1px solid rgba(15, 41, 66, 0.14);
+    background: rgba(255, 255, 255, 0.88);
+    color: var(--text);
+    font-size: 12px;
+    font-weight: 600;
+    padding: 6px 11px;
+    border-radius: 9px;
+    transition: all 0.15s ease;
+    white-space: nowrap;
+  }
+  button.btn:hover {
+    border-color: var(--accent);
+    background: #ffffff;
+    transform: translateY(-1px);
+  }
+  button.btn.active {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: #ffffff;
+  }
+  button.btn.accent-teal {
+    border-color: rgba(13, 148, 136, 0.45);
+    color: #0f766e;
+  }
+  button.btn.accent-teal.active {
+    background: var(--teal);
+    border-color: var(--teal);
+    color: #ffffff;
+  }
+  button.btn.epic-btn {
+    border-color: #0284c7;
+    background: linear-gradient(135deg, #0284c7, #0ea5e9);
+    color: #ffffff;
+    box-shadow: 0 4px 14px rgba(2, 132, 199, 0.28);
+  }
+  button.btn.epic-btn:hover {
+    background: linear-gradient(135deg, #0369a1, #0284c7);
+  }
+  #loading {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: #87cefa;
+    z-index: 25;
+    transition: opacity 0.4s ease;
+    gap: 10px;
+  }
+  #loading.hidden { opacity: 0; pointer-events: none; }
+  .spinner {
+    width: 34px;
+    height: 34px;
+    border: 3px solid rgba(255, 255, 255, 0.4);
+    border-top-color: #0369a1;
+    border-radius: 50%;
+    animation: spin 0.9s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ---- end-of-run result: result/index.html in an iframe, laid onto the console screen (CSS3D) ---- */
+  #screenCssLayer { position: fixed; inset: 0; pointer-events: none; z-index: 1; overflow: hidden; }
+  #resultFrame {
+    display: block; border: 0; pointer-events: none; background: #e6f5f6;
+    backface-visibility: hidden; opacity: 0; transition: opacity 0.6s ease;
+  }
+  #resultFrame.show { opacity: 1; }
+  #resultActions {
+    position: fixed; left: 0; right: 0; bottom: 22px; z-index: 40;
+    display: flex; gap: 12px; justify-content: center;
+    opacity: 0; transform: translateY(10px); transition: opacity 0.5s ease, transform 0.5s ease;
+    pointer-events: none;
+  }
+  #resultActions.show { opacity: 1; transform: none; pointer-events: auto; }
+  #resultActions button {
+    font: 600 15px "Segoe UI", system-ui, sans-serif; letter-spacing: 0.02em;
+    padding: 10px 22px; border-radius: 999px; cursor: pointer;
+    border: 1.5px solid #14323a; background: rgba(255, 255, 255, 0.92); color: #14323a;
+    box-shadow: 0 4px 14px rgba(20, 50, 58, 0.18);
+  }
+  #resultActions button.primary { background: #14323a; color: #fff; }
+  #resultActions button:hover { transform: translateY(-1px); }
+</style>
+</head>
+<body>
+<div id="loading">
+  <div class="spinner"></div>
+  <div style="font-size:13px; letter-spacing:0.14em; color:#0b2540; font-weight:600;">LOADING ATLANDIS V2 BEACH...</div>
+</div>
+
+<!-- Cold-Open Black Screen Overlay -->
+<div id="blackOverlay">
+  <div class="code-line" id="blackLine1">ATLANDIS V2 PODIUM</div>
+  <div class="sub-line" id="blackLine2">MARK-IV HORSESHOE</div>
+</div>
+
+<div class="cinema-bar top"></div>
+<div class="cinema-bar bottom"></div>
+<div id="bootLog" aria-hidden="true"></div>
+<div id="cinemaVignette"></div>
+<div id="cinemaBanner"></div>
+<button id="btnSkipCinema">SKIP ›</button>
+
+<!-- End-of-run result: plays on the console screen after the robot docks back in the bay -->
+<div id="screenCssLayer"></div>
+<div id="resultActions">
+  <button id="btnResultAgain" class="primary">↻ Play again</button>
+  <button id="btnResultClose">Back to console</button>
+</div>
+
+<!-- Director's Debug Frame-by-Frame Timeline Scrubber -->
+<div id="debugTimeline">
+  <div class="dbg-top">
+    <div class="dbg-group">
+      <button class="dbg-btn" id="dbgPlayPause">▶ Play</button>
+      <button class="dbg-btn" id="dbgStepBack10">-0.5s</button>
+      <button class="dbg-btn" id="dbgStepBack1">◀ -1 frame</button>
+      <button class="dbg-btn" id="dbgStepFwd1">+1 frame ▶</button>
+      <button class="dbg-btn" id="dbgStepFwd10">+0.5s</button>
+      <button class="dbg-btn" id="dbgReset">⏮ 0.00s</button>
+    </div>
+    <div class="dbg-group">
+      <span class="dbg-readout" id="dbgReadout">00.00s / 28.05s · F000 · Shot 1</span>
+      <button class="dbg-btn" id="dbgFreeCam">🔒 Director cam</button>
+      <button class="dbg-btn" id="dbgClose">Hide debug bar</button>
+    </div>
+  </div>
+  <div class="dbg-slider-wrap">
+    <input type="range" id="dbgScrubber" min="0" max="28.05" step="0.01" value="0" />
+    <div class="dbg-shots">
+      <button class="dbg-shot-pill" data-jump="0.00" data-shot="1">S1 Black (0.0s)</button>
+      <button class="dbg-shot-pill" data-jump="2.20" data-shot="2">S2 Red breath + spots (2.2s)</button>
+      <button class="dbg-shot-pill" data-jump="14.65" data-shot="3">S3 Shaft top-down (14.7s)</button>
+      <button class="dbg-shot-pill" data-jump="18.25" data-shot="4">S4 Arc doors open (18.3s)</button>
+      <button class="dbg-shot-pill" data-jump="27.15" data-shot="5">S5 Bay lock (27.2s)</button>
+      <button class="dbg-shot-pill" data-jump="28.35" data-shot="6">S6 Side roll-out (28.4s)</button>
+    </div>
+  </div>
+</div>
+
+<div id="canvas-container"></div>
+
+<div class="hud-header" style="display:none">
+  <h1>ATLANDIS V2</h1>
+  <p>Left: clear lifting trash bin · Centre: round console + 3.6 m deep-shaft launch bay below</p>
+  <div class="status-pill">
+    <span class="status-dot"></span>
+    <span id="statusText">Robot on standby in the shaft below the console · click to launch the cinematic deploy</span>
+  </div>
+</div>
+
+<div class="hint-box" style="display:none">
+  <div>Left-drag: orbit · Wheel: zoom</div>
+  <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> drive the horseshoe crab once deployed</div>
+  <div><kbd>X</kbd> Tail sweep · <kbd>Y</kbd> Nod · <kbd>Z</kbd> Beach patrol</div>
+</div>
+
+<div class="hud-controls">
+  <div class="ctrl-row">
+    <button class="btn active" data-cam="hero">Overview</button>
+    <button class="btn" data-cam="rear">Rear arc doors</button>
+    <button class="btn" data-cam="deck">Console deck</button>
+    <button class="btn" data-cam="bin">Trash bin</button>
+    <div class="divider"></div>
+    <button class="btn accent-teal" id="btnRearDoors">🚪 Open rear arc doors</button>
+    <button class="btn accent-teal" id="btnBinHatch">Open bin slot</button>
+    <button class="btn accent-teal" id="btnBinLift">▲ Raise clear bin</button>
+    <button class="btn" id="btnAddTrash">+ Add trash (<span id="trashCount">6</span>)</button>
+  </div>
+  <div class="ctrl-row" style="display:none"><!-- hidden: launch/recall now lives on the console screen; buttons kept for script hooks -->
+    <button class="btn epic-btn" id="btnRobotDeploy">🎬 Launch from below the console (cinematic)</button>
+    <button class="btn" id="btnToggleDebug" style="display:none">🎞 Debug timeline</button>
+    <button class="btn" id="btnSound">🔊 Sound on</button>
+    <div class="divider"></div>
+    <button class="btn" id="btnX">X · Tail sweep</button>
+    <button class="btn" id="btnY">Y · Nod</button>
+    <button class="btn" id="btnZ">Z · Beach patrol</button>
+  </div>
+</div>
+
+<script src="./assets/models_bundle.js"></script>
+<script src="./assets/vo_bundle.js"></script>
+<script src="./assets/sfx_bundle.js"></script>
+<audio id="filmMusic" src="./assets/music_main.mp3" preload="auto"></audio>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { CSS3DRenderer, CSS3DObject } from 'three/addons/renderers/CSS3DRenderer.js';
+
+// ---------------------------------------------------------------------------
+// V2 Layout Constants — Coaxial Launch Silo DIRECTLY Underneath Circular Console!
+// ---------------------------------------------------------------------------
+const HATCH_R         = 0.625;
+const BIN_POS         = new THREE.Vector3(-1.68, 0.0, 0.0); // Left snug-fit glass trash bin
+const BIN_R           = 0.60;
+const BASE_POS        = new THREE.Vector3( 0.00, 0.0, 0.0); // Directly underneath circular console!
+const BASE_R          = HATCH_R;
+const CONSOLE_X       = 0.0;
+const CONSOLE_Z       = 0.0;
+const CRAB_HOME_YAW   = Math.PI; // Facing -Z (straight out the rear curved hatch toward the ocean!)
+const CRAB_ROLLOUT_Z  = -1.55;   // Where robot rolls out onto sunny beach outside rear portal
+const DOOR_OPEN_RAD   = 52 * Math.PI / 180; // Curved sliding door arc angle
+
+const BASE_SILO_DEPTH = 3.60;
+const BASE_Y_DOWN     = -3.05; // Deep monumental Shatterdome pit!
+const BASE_Y_UP       =  0.00; // Ground level inside circular console's lower bay!
+
+// ---------------------------------------------------------------------------
+// 0. Cinematic Web Audio Synthesizer
+// ---------------------------------------------------------------------------
+let soundEnabled = true;
+let audioCtx = null;
+let activeLoopNodes = null;
+
+function ensureAudio() {
+  if (!soundEnabled) return null;
+  if (!audioCtx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (AC) audioCtx = new AC();
+  }
+  if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+  return audioCtx;
+}
+
+function createNoiseBuffer(ctx, seconds = 2.5) {
+  const len = Math.floor(ctx.sampleRate * seconds);
+  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+  const data = buf.getChannelData(0);
+  let last = 0;
+  for (let i = 0; i < len; i++) {
+    const w = Math.random() * 2 - 1;
+    data[i] = (last + 0.035 * w) / 1.035;
+    last = data[i];
+  }
+  return buf;
+}
+
+// ---------------------------------------------------------------------------
+// Film score. The first big hit of the track (~24.70s into the file) is aligned to the
+// moment the rear gate starts opening, so the music's first climax lands on the doors.
+// ---------------------------------------------------------------------------
+const filmMusic = document.getElementById('filmMusic');
+const MUSIC_HIT_IN_TRACK = 24.70;   // first climax onset inside music_main.mp3 (seconds)
+const MUSIC_VOLUME = 0.62;
+let musicFadeTimer = null;
+function musicOffsetForFilm() {
+  // film real time at which the gate starts moving (story S3B_START + 0.25): climax hits as the doors open
+  return MUSIC_HIT_IN_TRACK - realTime(S3B_START + 0.25);
+}
+let musicStartTimer = null;
+function fadeMusicTo(target, seconds, then) {
+  if (musicFadeTimer) { clearInterval(musicFadeTimer); musicFadeTimer = null; }
+  const start = filmMusic.volume, t0 = performance.now();
+  musicFadeTimer = setInterval(() => {
+    const u = Math.min(1, (performance.now() - t0) / (seconds * 1000));
+    filmMusic.volume = Math.max(0, Math.min(1, start + (target - start) * u));
+    if (u >= 1) { clearInterval(musicFadeTimer); musicFadeTimer = null; if (then) then(); }
+  }, 30);
+}
+function startMusicAt(filmRealTime) {
+  if (!soundEnabled || !filmMusic) return;
+  const pos = musicOffsetForFilm() + filmRealTime;
+  if (musicStartTimer) { clearTimeout(musicStartTimer); musicStartTimer = null; }
+  if (pos < 0) {
+    // track starts later in the film: begin it exactly when its first frame is due
+    musicStartTimer = setTimeout(() => { musicStartTimer = null; if (robotState === 'EPIC_LAUNCH' && !launchPaused) startMusicAt(launchClock); }, -pos * 1000);
+    return;
+  }
+  try {
+    filmMusic.currentTime = pos;
+    filmMusic.volume = 0;
+    const pr = filmMusic.play();
+    if (pr && pr.catch) pr.catch(() => {});
+    fadeMusicTo(MUSIC_VOLUME, filmRealTime < 0.5 ? 1.2 : 0.25);
+  } catch {}
+}
+function stopMusic(fadeSeconds = 0) {
+  if (musicStartTimer) { clearTimeout(musicStartTimer); musicStartTimer = null; }
+  if (!filmMusic) return;
+  if (fadeSeconds > 0) fadeMusicTo(0, fadeSeconds, () => filmMusic.pause());
+  else { if (musicFadeTimer) { clearInterval(musicFadeTimer); musicFadeTimer = null; } filmMusic.pause(); }
+}
+
+function startCinemaAudioBed() {
+  const ctx = ensureAudio();
+  if (!ctx) return;
+  stopCinemaAudioImmediate();
+  const now = ctx.currentTime;
+
+  const master = ctx.createGain();
+  master.gain.setValueAtTime(0.001, now);
+  master.gain.linearRampToValueAtTime(0.60, now + 0.8);
+  master.connect(ctx.destination);
+
+  const subOsc = ctx.createOscillator();
+  subOsc.type = 'sine';
+  subOsc.frequency.setValueAtTime(36, now);
+  const subGain = ctx.createGain();
+  subGain.gain.setValueAtTime(0.35, now);
+  subOsc.connect(subGain).connect(master);
+  subOsc.start(now);
+
+  const b1 = ctx.createOscillator(), b2 = ctx.createOscillator();
+  b1.type = 'sawtooth'; b2.type = 'sawtooth';
+  b1.frequency.setValueAtTime(49.0, now);
+  b2.frequency.setValueAtTime(49.32, now);
+  const bFilt = ctx.createBiquadFilter();
+  bFilt.type = 'lowpass';
+  bFilt.frequency.setValueAtTime(160, now);
+  bFilt.frequency.exponentialRampToValueAtTime(520, now + 13.5);
+  const bGain = ctx.createGain();
+  bGain.gain.setValueAtTime(0.0001, now);
+  bGain.gain.setValueAtTime(0.0001, now + 5.8);
+  bGain.gain.linearRampToValueAtTime(0.32, now + 8.5);
+  bGain.gain.setValueAtTime(0.34, now + 15.2);
+  bGain.gain.linearRampToValueAtTime(0.08, now + 16.8);
+  b1.connect(bFilt); b2.connect(bFilt);
+  bFilt.connect(bGain).connect(master);
+  b1.start(now); b2.start(now);
+
+  const rainSrc = ctx.createBufferSource();
+  rainSrc.buffer = createNoiseBuffer(ctx, 2.5);
+  rainSrc.loop = true;
+  const rFilt = ctx.createBiquadFilter();
+  rFilt.type = 'bandpass';
+  rFilt.frequency.setValueAtTime(680, now);
+  rFilt.Q.setValueAtTime(1.1, now);
+  const rGain = ctx.createGain();
+  rGain.gain.setValueAtTime(0.0001, now);
+  rGain.gain.setValueAtTime(0.0001, now + 6.4);
+  rGain.gain.linearRampToValueAtTime(0.45, now + 9.5);
+  rainSrc.connect(rFilt).connect(rGain).connect(master);
+  rainSrc.start(now);
+
+  const hydOsc = ctx.createOscillator();
+  hydOsc.type = 'triangle';
+  hydOsc.frequency.setValueAtTime(52, now + 6.4);
+  hydOsc.frequency.linearRampToValueAtTime(92, now + 15.5);
+  const hydGain = ctx.createGain();
+  hydGain.gain.setValueAtTime(0.0001, now);
+  hydGain.gain.setValueAtTime(0.0001, now + 6.4);
+  hydGain.gain.linearRampToValueAtTime(0.20, now + 7.2);
+  hydGain.gain.linearRampToValueAtTime(0.0001, now + 15.7);
+  hydOsc.connect(hydGain).connect(master);
+  hydOsc.start(now);
+
+  activeLoopNodes = { master, sources: [subOsc, b1, b2, rainSrc, hydOsc] };
+  startMusicAt(launchClock);
+}
+
+function stopCinemaAudioImmediate(musicFade = 0) {
+  try { stopMusic(musicFade); } catch {}
+  try { stopVoiceClips(); stopSfx(); } catch {}
+  if (!activeLoopNodes || !audioCtx) return;
+  const now = audioCtx.currentTime;
+  try {
+    activeLoopNodes.master.gain.cancelScheduledValues(now);
+    activeLoopNodes.master.gain.setValueAtTime(activeLoopNodes.master.gain.value, now);
+    activeLoopNodes.master.gain.linearRampToValueAtTime(0.0001, now + 0.04);
+    const old = activeLoopNodes.sources;
+    setTimeout(() => old.forEach((s) => { try { s.stop(); } catch {} }), 80);
+  } catch {}
+  activeLoopNodes = null;
+}
+
+function playBreakerClunk() {
+  const ctx = ensureAudio();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  const osc = ctx.createOscillator();
+  osc.type = 'square';
+  osc.frequency.setValueAtTime(160, now);
+  osc.frequency.exponentialRampToValueAtTime(42, now + 0.14);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.32, now);
+  g.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+  osc.connect(g).connect(ctx.destination);
+  osc.start(now); osc.stop(now + 0.2);
+}
+
+function playPowerUpNote(pitchHz) {
+  const ctx = ensureAudio();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  const osc = ctx.createOscillator();
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(pitchHz * 0.7, now);
+  osc.frequency.exponentialRampToValueAtTime(pitchHz, now + 0.28);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.001, now);
+  g.gain.linearRampToValueAtTime(0.22, now + 0.04);
+  g.gain.exponentialRampToValueAtTime(0.001, now + 0.75);
+  osc.connect(g).connect(ctx.destination);
+  osc.start(now); osc.stop(now + 0.8);
+}
+
+function playSteamHiss(dur = 1.6, vol = 0.34) {
+  const ctx = ensureAudio();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  const src = ctx.createBufferSource();
+  src.buffer = createNoiseBuffer(ctx, dur + 0.2);
+  const filt = ctx.createBiquadFilter();
+  filt.type = 'highpass';
+  filt.frequency.setValueAtTime(1250, now);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.01, now);
+  g.gain.linearRampToValueAtTime(vol, now + 0.12);
+  g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+  src.connect(filt).connect(g).connect(ctx.destination);
+  src.start(now); src.stop(now + dur + 0.05);
+}
+
+function playThunderBoom(intensity = 1.0) {
+  const ctx = ensureAudio();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  const src = ctx.createBufferSource();
+  src.buffer = createNoiseBuffer(ctx, 2.2);
+  const filt = ctx.createBiquadFilter();
+  filt.type = 'lowpass';
+  filt.frequency.setValueAtTime(850 * intensity, now);
+  filt.frequency.exponentialRampToValueAtTime(58, now + 1.9);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.85 * intensity, now);
+  g.gain.exponentialRampToValueAtTime(0.001, now + 2.0);
+  src.connect(filt).connect(g).connect(ctx.destination);
+  src.start(now); src.stop(now + 2.1);
+}
+
+function playGiantLockImpact() {
+  const ctx = ensureAudio();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  const osc = ctx.createOscillator();
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(105, now);
+  osc.frequency.exponentialRampToValueAtTime(22, now + 0.55);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.85, now);
+  g.gain.exponentialRampToValueAtTime(0.001, now + 0.65);
+  osc.connect(g).connect(ctx.destination);
+  osc.start(now); osc.stop(now + 0.7);
+}
+
+function playComedySunnyDing() {
+  const ctx = ensureAudio();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+    const osc = ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(freq, now + i * 0.055);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.001, now + i * 0.055);
+    g.gain.linearRampToValueAtTime(0.22, now + i * 0.055 + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0008, now + i * 0.055 + 1.25);
+    osc.connect(g).connect(ctx.destination);
+    osc.start(now + i * 0.055);
+    osc.stop(now + i * 0.055 + 1.3);
+  });
+}
+
+// ---------------------------------------------------------------------------
+// 1. Renderer, Scene & Lighting
+// ---------------------------------------------------------------------------
+const container = document.getElementById('canvas-container');
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.02;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+container.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const sunnyBgColor = new THREE.Color(0x9bd6f8);
+const stormBgColor = new THREE.Color(0x070d16);
+const sunnyFogColor = new THREE.Color(0xcbe8fb);
+const stormFogColor = new THREE.Color(0x0e1824);
+scene.background = sunnyBgColor.clone();
+scene.fog = new THREE.Fog(sunnyFogColor.clone(), 28, 100);
+
+const camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.015, 240);
+camera.position.set(1.65, 1.55, 3.65);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.06;
+controls.maxPolarAngle = Math.PI * 0.495;
+controls.minDistance = 0.55;
+controls.maxDistance = 13.0;
+controls.target.set(-0.45, 0.58, 0.0);
+
+const hemiLight = new THREE.HemisphereLight(0xbbe6ff, 0xe8d2a6, 1.15);
+scene.add(hemiLight);
+
+const sunLight = new THREE.DirectionalLight(0xfff6e5, 2.35);
+sunLight.position.set(-6.5, 11.0, 7.5);
+sunLight.castShadow = true;
+sunLight.shadow.mapSize.set(2048, 2048);
+sunLight.shadow.camera.near = 1.0;
+sunLight.shadow.camera.far = 32;
+sunLight.shadow.camera.left = -5.0;
+sunLight.shadow.camera.right = 5.0;
+sunLight.shadow.camera.top = 5.0;
+sunLight.shadow.camera.bottom = -5.0;
+sunLight.shadow.bias = -0.0004;
+scene.add(sunLight);
+
+const lightningLight = new THREE.DirectionalLight(0xd4f0ff, 0.0);
+lightningLight.position.set(5.0, 14.0, -9.0);
+scene.add(lightningLight);
+
+// Soft cyan interior bay light directly under the circular console deck
+const bayChamberLight = new THREE.PointLight(0x38bdf8, 1.2, 1.8, 2.0);
+bayChamberLight.position.set(BASE_POS.x, 0.56, BASE_POS.z);
+scene.add(bayChamberLight);
+
+// ---------------------------------------------------------------------------
+// 2. Dual-Mode Sky Dome Shader (Sunny Blue Sky <-> Apocalyptic Storm + Lightning!)
+// ---------------------------------------------------------------------------
+const skyUniforms = { uTime: { value: 0 }, uStorm: { value: 0 }, uFlash: { value: 0 } };
+const skyGeo = new THREE.SphereGeometry(140, 48, 32);
+const skyMat = new THREE.ShaderMaterial({
+  side: THREE.BackSide,
+  depthWrite: false,
+  uniforms: skyUniforms,
+  vertexShader: `
+    varying vec3 vDir;
+    void main() {
+      vDir = normalize(position);
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: `
+    uniform float uTime;
+    uniform float uStorm;
+    uniform float uFlash;
+    varying vec3 vDir;
+    float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }
+    float noise(vec2 p) {
+      vec2 i = floor(p), f = fract(p);
+      f = f * f * (3.0 - 2.0 * f);
+      return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
+                 mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+    }
+    float fbm(vec2 p) {
+      float v = 0.0, a = 0.5;
+      for (int i = 0; i < 5; i++) { v += a * noise(p); p = p * 2.02 + vec2(13.4, 7.2); a *= 0.5; }
+      return v;
+    }
+    void main() {
+      vec3 d = normalize(vDir);
+      float h = clamp(d.y, 0.0, 1.0);
+
+      vec3 sZenith = vec3(0.14, 0.48, 0.90), sMid = vec3(0.36, 0.72, 0.98), sHoriz = vec3(0.78, 0.92, 1.00);
+      vec3 sunnyCol = mix(sHoriz, sMid, smoothstep(0.0, 0.22, h));
+      sunnyCol = mix(sunnyCol, sZenith, smoothstep(0.22, 0.78, h));
+      vec3 sunDir = normalize(vec3(-0.48, 0.58, 0.65));
+      float sunAmt = max(dot(d, sunDir), 0.0);
+      sunnyCol += vec3(1.0, 0.97, 0.88) * pow(sunAmt, 24.0) * 0.35;
+      sunnyCol += vec3(1.0, 0.99, 0.95) * pow(sunAmt, 260.0) * 0.9;
+
+      vec3 stZenith = vec3(0.02, 0.03, 0.06), stMid = vec3(0.05, 0.08, 0.13), stHoriz = vec3(0.10, 0.15, 0.21);
+      vec3 stormCol = mix(stHoriz, stMid, smoothstep(0.0, 0.25, h));
+      stormCol = mix(stormCol, stZenith, smoothstep(0.25, 0.80, h));
+
+      vec3 col = mix(sunnyCol, stormCol, uStorm);
+
+      if (d.y > 0.005) {
+        float speed = mix(0.015, 0.20, uStorm);
+        vec2 uv = d.xz / (d.y + 0.14) * mix(1.15, 1.60, uStorm);
+        uv.x += uTime * speed;
+        uv.y += uTime * speed * 0.35;
+        float c = fbm(uv);
+        float cloudMask = smoothstep(mix(0.44, 0.20, uStorm), 0.72, c) * smoothstep(0.005, 0.08, d.y);
+        float shade = fbm(uv + vec2(0.16, 0.10));
+        vec3 sunnyCloud = mix(vec3(0.88, 0.93, 0.98), vec3(1.0, 1.0, 1.0), smoothstep(0.35, 0.75, shade));
+        vec3 stormCloud = mix(vec3(0.03, 0.05, 0.08), vec3(0.16, 0.22, 0.29), smoothstep(0.30, 0.75, shade));
+        col = mix(col, mix(sunnyCloud, stormCloud, uStorm), cloudMask * mix(0.95, 0.99, uStorm));
+      }
+
+      col += vec3(0.78, 0.90, 1.0) * uFlash * (0.60 + 0.40 * smoothstep(0.0, 0.6, h));
+      gl_FragColor = vec4(col, 1.0);
+    }
+  `,
+});
+scene.add(new THREE.Mesh(skyGeo, skyMat));
+
+// ---------------------------------------------------------------------------
+// 3. Storm FX: Pouring Slanted Rain + Distant Jagged Lightning + Bilateral Steam Jets
+// ---------------------------------------------------------------------------
+const RAIN_COUNT = 1100;
+const rainPos = new Float32Array(RAIN_COUNT * 2 * 3);
+const rainDrops = [];
+for (let i = 0; i < RAIN_COUNT; i++) {
+  rainDrops.push({
+    x: (Math.random() - 0.5) * 16,
+    y: Math.random() * 11 - 2.5,
+    z: (Math.random() - 0.5) * 14,
+    speed: 17 + Math.random() * 9,
+  });
+}
+const rainGeo = new THREE.BufferGeometry();
+rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPos, 3));
+const rainMat = new THREE.LineBasicMaterial({ color: 0xd4eeff, transparent: true, opacity: 0.0 });
+scene.add(new THREE.LineSegments(rainGeo, rainMat));
+
+const lightningBolts = [];
+function buildBolt(xCenter, zPos) {
+  const pts = [];
+  for (let i = 0; i <= 18; i++) pts.push(new THREE.Vector3(xCenter, 24 * (1 - i / 18), zPos));
+  const geo = new THREE.BufferGeometry().setFromPoints(pts);
+  const mat = new THREE.LineBasicMaterial({ color: 0xf4fbff, transparent: true, opacity: 0.0 });
+  const line = new THREE.Line(geo, mat);
+  scene.add(line);
+  return { line, geo, mat, xCenter, zPos };
+}
+lightningBolts.push(buildBolt(1.2, -24));
+lightningBolts.push(buildBolt(5.2, -28));
+lightningBolts.push(buildBolt(-2.5, -26));
+
+function regenerateBolt(b) {
+  const pos = b.geo.attributes.position;
+  let curX = b.xCenter + (Math.random() - 0.5) * 4.5;
+  for (let i = 0; i <= 18; i++) {
+    curX += (i === 0) ? 0 : (Math.random() - 0.5) * 1.45;
+    pos.setXYZ(i, curX, 26 * (1 - i / 18), b.zPos);
+  }
+  pos.needsUpdate = true;
+}
+
+function createSteamTexture() {
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 128;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(64, 64, 6, 64, 64, 60);
+  g.addColorStop(0.0, 'rgba(238, 248, 255, 0.72)');
+  g.addColorStop(0.45, 'rgba(205, 228, 245, 0.34)');
+  g.addColorStop(1.0, 'rgba(180, 210, 235, 0.0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 128, 128);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+const steamTex = createSteamTexture();
+const steamPuffs = [];
+const steamGroup = new THREE.Group();
+scene.add(steamGroup);
+
+function spawnBilateralSiloSteam(yLevel, countPerSide = 6) {
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < countPerSide; i++) {
+      const mat = new THREE.SpriteMaterial({
+        map: steamTex, transparent: true, opacity: 0.65, depthWrite: false,
+      });
+      const sp = new THREE.Sprite(mat);
+      const startScale = 0.16 + Math.random() * 0.14;
+      sp.position.set(
+        BASE_POS.x + side * (BASE_R - 0.06),
+        yLevel + 0.05 + Math.random() * 0.14,
+        BASE_POS.z + (Math.random() - 0.5) * 0.45
+      );
+      sp.scale.set(startScale, startScale, 1);
+      steamGroup.add(sp);
+      steamPuffs.push({
+        sp,
+        vx: -side * (0.35 + Math.random() * 0.45),
+        vy: 0.18 + Math.random() * 0.32,
+        vz: (Math.random() - 0.5) * 0.18,
+        life: 0,
+        maxLife: 1.6 + Math.random() * 1.0,
+        startScale,
+      });
+    }
+  }
+}
+
+function spawnPortalSteamBurst(count = 18) {
+  for (let i = 0; i < count; i++) {
+    const mat = new THREE.SpriteMaterial({
+      map: steamTex, transparent: true, opacity: 0.70, depthWrite: false,
+    });
+    const sp = new THREE.Sprite(mat);
+    const startScale = 0.20 + Math.random() * 0.18;
+    sp.position.set(
+      BASE_POS.x + (Math.random() - 0.5) * 0.85,
+      0.06 + Math.random() * 0.40,
+      BASE_POS.z - BASE_R - 0.06
+    );
+    sp.scale.set(startScale, startScale, 1);
+    steamGroup.add(sp);
+    steamPuffs.push({
+      sp,
+      vx: (Math.random() - 0.5) * 0.55,
+      vy: 0.14 + Math.random() * 0.35,
+      vz: -(0.45 + Math.random() * 0.85), // Billows out the rear ocean portal!
+      life: 0,
+      maxLife: 1.4 + Math.random() * 0.9,
+      startScale,
+    });
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 4. Sandy Beach Terrain WITH EXACT CIRCULAR HOLES + Dynamic Ocean
+// ---------------------------------------------------------------------------
+function createSandTexture() {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 512;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#ead7b4';
+  ctx.fillRect(0, 0, 512, 512);
+  for (let y = 0; y < 512; y += 2) {
+    const wave = Math.sin(y * 0.14) * 8;
+    ctx.fillStyle = wave > 0 ? 'rgba(255,248,230,0.22)' : 'rgba(186,154,104,0.16)';
+    ctx.fillRect(0, y, 512, 2);
+  }
+  for (let i = 0; i < 16000; i++) {
+    ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,250,238,0.35)' : 'rgba(170,138,92,0.28)';
+    ctx.fillRect(Math.random() * 512, Math.random() * 512, 1.5, 1.5);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(1, 1);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+const sandTex = createSandTexture();
+const beachMat = new THREE.MeshStandardMaterial({ map: sandTex, roughness: 0.92, metalness: 0.0 });
+
+const flatShape = new THREE.Shape();
+flatShape.moveTo(-70, -60); flatShape.lineTo(70, -60); flatShape.lineTo(70, 5.5); flatShape.lineTo(-70, 5.5); flatShape.closePath();
+const holeBin = new THREE.Path(); holeBin.absarc(BIN_POS.x, -BIN_POS.z, BIN_R, 0, Math.PI * 2, true); flatShape.holes.push(holeBin);
+const holeBase = new THREE.Path(); holeBase.absarc(BASE_POS.x, -BASE_POS.z, BASE_R, 0, Math.PI * 2, true); flatShape.holes.push(holeBase);
+
+const flatBeachGeo = new THREE.ShapeGeometry(flatShape, 64);
+flatBeachGeo.rotateX(-Math.PI / 2);
+const fPos = flatBeachGeo.attributes.position, fUV = flatBeachGeo.attributes.uv;
+for (let i = 0; i < fPos.count; i++) fUV.setXY(i, fPos.getX(i) / 5.5, fPos.getZ(i) / 5.5);
+fUV.needsUpdate = true;
+const beachMesh = new THREE.Mesh(flatBeachGeo, beachMat);
+beachMesh.receiveShadow = true;
+scene.add(beachMesh);
+
+const slopeGeo = new THREE.PlaneGeometry(140, 32, 120, 32);
+slopeGeo.rotateX(-Math.PI / 2);
+slopeGeo.translate(0, 0, -5.5 - 16.0);
+const sPos = slopeGeo.attributes.position, sUV = slopeGeo.attributes.uv;
+for (let i = 0; i < sPos.count; i++) {
+  const x = sPos.getX(i), z = sPos.getZ(i);
+  const t = Math.max(0, (-5.5 - z) / 26.0);
+  const curve = 0.35 * Math.sin(x * 0.09);
+  sPos.setY(i, -1.65 * Math.pow(Math.max(0, t + curve * 0.06 * Math.min(1, t * 4)), 1.35));
+  sUV.setXY(i, x / 5.5, z / 5.5);
+}
+slopeGeo.computeVertexNormals();
+sUV.needsUpdate = true;
+const slopeMesh = new THREE.Mesh(slopeGeo, beachMat);
+slopeMesh.receiveShadow = true;
+scene.add(slopeMesh);
+
+const oceanGeo = new THREE.PlaneGeometry(240, 150, 96, 64);
+oceanGeo.rotateX(-Math.PI / 2);
+const sunnyOceanColor = new THREE.Color(0x1697b8);
+const stormOceanColor = new THREE.Color(0x071522);
+const oceanMat = new THREE.MeshStandardMaterial({ color: sunnyOceanColor.clone(), roughness: 0.16, metalness: 0.22 });
+const oceanMesh = new THREE.Mesh(oceanGeo, oceanMat);
+oceanMesh.position.set(0, -0.32, -84);
+scene.add(oceanMesh);
+
+const foamGeo = new THREE.PlaneGeometry(180, 1.8, 120, 4);
+foamGeo.rotateX(-Math.PI / 2);
+const foamMat = new THREE.MeshBasicMaterial({ color: 0xf4fbff, transparent: true, opacity: 0.65 });
+const foamMesh = new THREE.Mesh(foamGeo, foamMat);
+foamMesh.position.set(0, -0.295, -13.0);
+scene.add(foamMesh);
+
+// ---------------------------------------------------------------------------
+// 5. Circular Shaft Builder (Left Trash Bin + Center Coaxial 3.6m Launch Silo)
+// ---------------------------------------------------------------------------
+const matTitanium   = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.72, roughness: 0.28 });
+const matDarkSteel  = new THREE.MeshStandardMaterial({ color: 0x263244, metalness: 0.80, roughness: 0.36 });
+const matWhiteShell = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, metalness: 0.12, roughness: 0.30 });
+const matShaftWall  = new THREE.MeshStandardMaterial({ color: 0x0b111c, metalness: 0.55, roughness: 0.58, side: THREE.BackSide });
+const matShaftFloor = new THREE.MeshStandardMaterial({ color: 0x060a12, metalness: 0.60, roughness: 0.65 });
+
+function buildCircularHatch(center, radius, depth, accentColorHex, isShatterdome = false, withGroundLids = true) {
+  const group = new THREE.Group();
+  group.position.copy(center);
+  scene.add(group);
+
+  const rimOuter = new THREE.Mesh(new THREE.RingGeometry(radius - 0.004, radius + 0.08, 64), matTitanium);
+  rimOuter.rotation.x = -Math.PI / 2;
+  rimOuter.position.y = 0.002;
+  rimOuter.receiveShadow = true;
+  group.add(rimOuter);
+
+  const idRingMat = new THREE.MeshBasicMaterial({ color: accentColorHex });
+  const idRing = new THREE.Mesh(new THREE.RingGeometry(radius + 0.045, radius + 0.064, 64), idRingMat);
+  idRing.rotation.x = -Math.PI / 2;
+  idRing.position.y = 0.003;
+  group.add(idRing);
+
+  const shaftWall = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, depth, 64, 1, true), matShaftWall);
+  shaftWall.position.y = -depth / 2;
+  group.add(shaftWall);
+
+  const shaftFloor = new THREE.Mesh(new THREE.CircleGeometry(radius, 64), matShaftFloor);
+  shaftFloor.rotation.x = -Math.PI / 2;
+  shaftFloor.position.y = -depth;
+  group.add(shaftFloor);
+
+  const siloAccentMats = [];
+  if (isShatterdome) {
+    const numRings = 10;
+    for (let i = 1; i <= numRings; i++) {
+      const y = -0.22 - (i - 1) * ((depth - 0.45) / numRings);
+      const rib = new THREE.Mesh(new THREE.TorusGeometry(radius - 0.012, 0.011, 8, 56), matDarkSteel);
+      rib.rotation.x = Math.PI / 2;
+      rib.position.y = y;
+      group.add(rib);
+
+      if (i % 2 === 0) {
+        const ledMat = new THREE.MeshBasicMaterial({ color: 0xff6b2b });
+        siloAccentMats.push(ledMat);
+        for (let d = 0; d < 8; d++) {
+          const a = d * (Math.PI / 4);
+          const dot = new THREE.Mesh(new THREE.SphereGeometry(0.006, 8, 8), ledMat);
+          dot.position.set(Math.cos(a) * (radius - 0.022), y + 0.012, Math.sin(a) * (radius - 0.022));
+          group.add(dot);
+        }
+      }
+    }
+    for (let r = 0; r < 6; r++) {
+      const ang = r * (Math.PI / 3) + Math.PI / 6;
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.022, depth - 0.08, 0.022), matDarkSteel);
+      rail.position.set(Math.cos(ang) * (radius - 0.018), -depth / 2 - 0.02, Math.sin(ang) * (radius - 0.018));
+      group.add(rail);
+    }
+  }
+
+  let lidLeft = null, lidRight = null;
+  if (withGroundLids) {
+    function makeHalfLid(isRight) {
+      const shape = new THREE.Shape();
+      shape.absarc(0, 0, radius - 0.003, isRight ? -Math.PI / 2 : Math.PI / 2, isRight ? Math.PI / 2 : Math.PI * 1.5, false);
+      shape.closePath();
+      const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.020, bevelEnabled: false });
+      geo.rotateX(Math.PI / 2);
+      const mesh = new THREE.Mesh(geo, matWhiteShell);
+      mesh.position.y = 0.002;
+      mesh.receiveShadow = true;
+      const bar = new THREE.Mesh(new THREE.PlaneGeometry(0.018, radius * 0.45), matTitanium);
+      bar.rotation.x = -Math.PI / 2;
+      bar.position.set(isRight ? radius * 0.20 : -radius * 0.20, 0.001, 0);
+      mesh.add(bar);
+      return mesh;
+    }
+    lidLeft = makeHalfLid(false);
+    lidRight = makeHalfLid(true);
+    group.add(lidLeft, lidRight);
+  }
+
+  return { group, lidLeft, lidRight, idRingMat, siloAccentMats, radius, depth };
+}
+
+// ---------------------------------------------------------------------------
+// 6. LEFT HOLE: Snug-Fit Transparent Glass Trash Bin (Preserved from V1!)
+// ---------------------------------------------------------------------------
+const leftHatch = buildCircularHatch(BIN_POS, BIN_R, 1.28, 0x0d9488, false, true);
+
+const binElevator = new THREE.Group();
+const BIN_HEIGHT = 0.84, BIN_RADIUS = BIN_R - 0.024, BIN_Y_DOWN = -1.02, BIN_Y_UP = 0.03;
+binElevator.position.y = BIN_Y_DOWN;
+leftHatch.group.add(binElevator);
+
+const binPiston = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 1.1, 24), matTitanium);
+binPiston.position.y = -0.55; binElevator.add(binPiston);
+const binBase = new THREE.Mesh(new THREE.CylinderGeometry(BIN_RADIUS + 0.016, BIN_RADIUS + 0.016, 0.045, 64), matTitanium);
+binBase.position.y = 0.022; binBase.castShadow = true; binBase.receiveShadow = true; binElevator.add(binBase);
+
+const glassMat = new THREE.MeshPhysicalMaterial({
+  color: 0xdff6ff, transparent: true, opacity: 0.32, roughness: 0.06, metalness: 0.05,
+  transmission: 0.72, ior: 1.48, side: THREE.DoubleSide, depthWrite: false,
+});
+const binGlassWall = new THREE.Mesh(new THREE.CylinderGeometry(BIN_RADIUS, BIN_RADIUS, BIN_HEIGHT, 64, 1, true), glassMat);
+binGlassWall.position.y = BIN_HEIGHT / 2 + 0.04; binElevator.add(binGlassWall);
+
+const binTopRing = new THREE.Mesh(new THREE.TorusGeometry(BIN_RADIUS, 0.016, 16, 64), matTitanium);
+binTopRing.rotation.x = Math.PI / 2; binTopRing.position.y = BIN_HEIGHT + 0.04; binElevator.add(binTopRing);
+for (let i = 0; i < 3; i++) {
+  const ang = (i * Math.PI * 2) / 3;
+  const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, BIN_HEIGHT, 10), matTitanium);
+  strut.position.set(Math.cos(ang) * (BIN_RADIUS + 0.004), BIN_HEIGHT / 2 + 0.04, Math.sin(ang) * (BIN_RADIUS + 0.004));
+  binElevator.add(strut);
+}
+[0.25, 0.50, 0.75].forEach((lvl) => {
+  const gauge = new THREE.Mesh(
+    new THREE.TorusGeometry(BIN_RADIUS + 0.003, 0.003, 8, 64),
+    new THREE.MeshBasicMaterial({ color: 0x0ea5e9, transparent: true, opacity: 0.65 })
+  );
+  gauge.rotation.x = Math.PI / 2; gauge.position.y = 0.05 + BIN_HEIGHT * lvl; binElevator.add(gauge);
+});
+
+const trashItemsGroup = new THREE.Group();
+binElevator.add(trashItemsGroup);
+const fallingTrash = [];
+let trashTotal = 0;
+
+function createTrashMesh(index) {
+  const kind = index % 4, g = new THREE.Group();
+  if (kind === 0) {
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.035, 0.13, 12), new THREE.MeshStandardMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.72, roughness: 0.18 }));
+    const cap  = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.018, 10), new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.3 }));
+    cap.position.y = 0.074; g.add(body, cap);
+  } else if (kind === 1) {
+    g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.030, 0.030, 0.095, 14), new THREE.MeshStandardMaterial({ color: index % 8 === 1 ? 0xef4444 : 0xf59e0b, metalness: 0.65, roughness: 0.25 })));
+  } else if (kind === 2) {
+    const cup  = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.025, 0.095, 12), new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 }));
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.030, 0.025, 12), new THREE.MeshStandardMaterial({ color: 0x10b981, roughness: 0.4 }));
+    g.add(cup, band);
+  } else {
+    g.add(new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.045, 0.065), new THREE.MeshStandardMaterial({ color: 0xfb923c, roughness: 0.75 })));
+  }
+  g.traverse((c) => { if (c.isMesh) c.castShadow = true; });
+  return g;
+}
+
+function addTrashItem(animateDrop = false) {
+  if (trashTotal >= 32) return;
+  const idx = trashTotal++;
+  const mesh = createTrashMesh(idx);
+  const layer = Math.floor(idx / 7), slot = idx % 7;
+  const ang = slot * 0.90 + layer * 0.7;
+  const r = (slot === 0 && layer % 2 === 0) ? 0.06 : (0.24 + (slot % 2) * 0.16);
+  const targetY = 0.08 + layer * 0.095;
+  mesh.position.set(Math.cos(ang) * r, animateDrop ? 1.15 : targetY, Math.sin(ang) * r);
+  mesh.rotation.set((idx * 1.1) % Math.PI, (idx * 2.3) % Math.PI, (idx * 0.7) % Math.PI);
+  trashItemsGroup.add(mesh);
+  if (animateDrop) fallingTrash.push({ mesh, targetY, vy: 0 });
+  document.getElementById('trashCount').textContent = String(trashTotal);
+}
+for (let i = 0; i < 6; i++) addTrashItem(false);
+
+// ---------------------------------------------------------------------------
+// 7. CENTER COAXIAL 3.6m DEEP SHATTERDOME SILO (Directly under V2 Circular Console!)
+// ---------------------------------------------------------------------------
+const centerSilo = buildCircularHatch(BASE_POS, BASE_R, BASE_SILO_DEPTH, 0x0284c7, true, false);
+
+const baseElevator = new THREE.Group();
+baseElevator.position.y = BASE_Y_DOWN;
+centerSilo.group.add(baseElevator);
+
+// 12 Shaft light-tunnel rings lighting up progressively as the robot rises
+const shaftLightRings = [];
+{
+  const N = 12;
+  for (let i = 0; i < N; i++) {
+    const y = -0.12 - i * ((Math.abs(BASE_Y_DOWN) - 0.12) / (N - 1));
+    const mat = new THREE.MeshBasicMaterial({ color: 0x000000 });
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(BASE_R - 0.024, 0.0055, 6, 72), mat);
+    ring.rotation.x = Math.PI / 2;
+    ring.position.set(BASE_POS.x, y, BASE_POS.z);
+    scene.add(ring);
+    shaftLightRings.push({ y, mat, level: 0 });
+  }
+}
+const robotFillLight = new THREE.PointLight(0xcfe8ff, 0.0, 1.6, 2.0);
+scene.add(robotFillLight);
+function setShaftRings(robotY, mode) {
+  shaftLightRings.forEach((r) => {
+    let target = 0;
+    if (mode === 'all') target = 1;
+    else if (mode === 'progressive') target = Math.min(1, Math.max(0, (robotY + 0.30 - r.y) / 0.18));
+    r.level = target;
+    const v = r.level;
+    r.mat.color.setRGB(0.55 * v, 0.85 * v, 1.25 * v);
+  });
+  if (mode === 'off') { robotFillLight.intensity = 0; return; }
+  robotFillLight.position.set(BASE_POS.x, robotY + 0.55, BASE_POS.z - 0.05);
+  robotFillLight.intensity = mode === 'all' ? 1.1 : 1.8;
+}
+
+const basePiston = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.17, 3.6, 24), matDarkSteel);
+basePiston.position.y = -1.82;
+baseElevator.add(basePiston);
+
+const baseTurntable = new THREE.Group();
+baseElevator.add(baseTurntable);
+
+const dockPad = new THREE.Mesh(new THREE.CylinderGeometry(BASE_R - 0.025, BASE_R - 0.025, 0.036, 64), matTitanium);
+dockPad.position.y = -0.018;
+dockPad.receiveShadow = true;
+baseTurntable.add(dockPad);
+
+const dockRingMat = new THREE.MeshBasicMaterial({ color: 0x0ea5e9 });
+const dockRing = new THREE.Mesh(new THREE.RingGeometry(BASE_R - 0.14, BASE_R - 0.11, 64), dockRingMat);
+dockRing.rotation.x = -Math.PI / 2;
+dockRing.position.y = 0.002;
+baseTurntable.add(dockRing);
+
+for (let k = 0; k < 4; k++) {
+  const ang = k * (Math.PI / 2);
+  const tick = new THREE.Mesh(new THREE.PlaneGeometry(0.026, 0.08), matDarkSteel);
+  tick.rotation.x = -Math.PI / 2;
+  tick.rotation.z = -ang;
+  tick.position.set(Math.sin(ang) * (BASE_R - 0.07), 0.003, Math.cos(ang) * (BASE_R - 0.07));
+  baseTurntable.add(tick);
+}
+
+// Underground Left & Right FLOOR UPLIGHTS
+const spotTarget = new THREE.Object3D();
+spotTarget.position.set(BASE_POS.x, BASE_Y_DOWN + 0.22, BASE_POS.z - 0.02);
+scene.add(spotTarget);
+
+function makeUndergroundSpotlight(xOff, zOff, colorHex) {
+  const spot = new THREE.SpotLight(colorHex, 0.0, 5.5, Math.PI * 0.28, 0.60, 1.2);
+  spot.position.set(BASE_POS.x + xOff, BASE_Y_DOWN + 0.018, BASE_POS.z + zOff);
+  spot.target = spotTarget;
+  scene.add(spot);
+
+  const beamGeo = new THREE.ConeGeometry(0.46, 1.35, 28, 1, true);
+  beamGeo.translate(0, -0.675, 0);
+  beamGeo.rotateX(-Math.PI / 2);
+  const beamMat = new THREE.MeshBasicMaterial({
+    color: colorHex,
+    transparent: true,
+    opacity: 0.0,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+  const beamMesh = new THREE.Mesh(beamGeo, beamMat);
+  beamMesh.position.copy(spot.position);
+  beamMesh.lookAt(spotTarget.position);
+  scene.add(beamMesh);
+
+  const bulbMat = new THREE.MeshBasicMaterial({ color: colorHex });
+  const bulb = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.038, 0.014, 16), bulbMat);
+  bulb.position.copy(spot.position);
+  bulb.visible = false;
+  scene.add(bulb);
+
+  return { spot, beamMesh, beamMat, bulb };
+}
+
+const spotLeft  = makeUndergroundSpotlight(-0.46, -0.26, 0xcceeff);
+const spotRight = makeUndergroundSpotlight( 0.46, -0.26, 0xe8f4ff);
+
+// 4 Floor-Level Crimson Ring Lights placed RIGHT ON the red floor ring (y = +0.014)
+const redRingLights = [];
+const RING_LIGHT_R = BASE_R - 0.125;
+for (let i = 0; i < 4; i++) {
+  const ang = i * (Math.PI / 2);
+  const pt = new THREE.PointLight(0xff101c, 0.0, 1.35, 2.0);
+  pt.position.set(
+    BASE_POS.x + Math.sin(ang) * RING_LIGHT_R,
+    BASE_Y_DOWN + 0.014,
+    BASE_POS.z + Math.cos(ang) * RING_LIGHT_R
+  );
+  scene.add(pt);
+  redRingLights.push({ pt, ang });
+}
+
+// ---------------------------------------------------------------------------
+// 8. Live OLED Screen Canvas
+// ---------------------------------------------------------------------------
+const scrCanvas = document.createElement('canvas');
+scrCanvas.width = 1024; scrCanvas.height = 512; // drawn in a 512x256 logical space (x2 for crispness)
+const SCR_W = 512, SCR_H = 256;
+const scrCtx = scrCanvas.getContext('2d');
+const scrTex = new THREE.CanvasTexture(scrCanvas);
+scrTex.colorSpace = THREE.SRGBColorSpace;
+scrTex.flipY = false;
+
+function drawStormScreen(t, modeLabel, crabPos, trashPct, isStormHUD) {
+  scrCtx.setTransform(2, 0, 0, 2, 0, 0);
+  const w = SCR_W, h = SCR_H;
+  const grad = scrCtx.createLinearGradient(0, 0, 0, h);
+  if (isStormHUD) {
+    grad.addColorStop(0, '#220904'); grad.addColorStop(0.55, '#4c1608'); grad.addColorStop(1, '#1a0603');
+  } else {
+    grad.addColorStop(0, '#07223a'); grad.addColorStop(0.55, '#0d4166'); grad.addColorStop(1, '#082740');
+  }
+  scrCtx.fillStyle = grad; scrCtx.fillRect(0, 0, w, h);
+  scrCtx.strokeStyle = isStormHUD ? 'rgba(251, 146, 60, 0.85)' : 'rgba(110, 225, 255, 0.45)';
+  scrCtx.lineWidth = 2.5; scrCtx.strokeRect(12, 12, w - 24, h - 24);
+
+  const pulseR = 40 + Math.sin(t * (isStormHUD ? 9.0 : 2.0)) * 3.5;
+  scrCtx.beginPath(); scrCtx.arc(w / 2, h * 0.44, pulseR, 0, Math.PI * 2);
+  scrCtx.strokeStyle = isStormHUD ? '#fb923c' : 'rgba(120, 235, 255, 0.85)';
+  scrCtx.lineWidth = 2.2; scrCtx.stroke();
+
+  for (let i = 0; i < 6; i++) {
+    const u = i / 5, baseY = h * 0.56 + u * h * 0.28;
+    scrCtx.beginPath();
+    for (let x = 20; x <= w - 20; x += 8) {
+      const nx = (x - 20) / (w - 40);
+      const amp = (isStormHUD ? 11 : 5) + u * 6;
+      const y = baseY + Math.sin(nx * 8.5 + t * (isStormHUD ? 7.0 : 2.2) + i * 0.6) * amp * Math.sin(nx * Math.PI);
+      if (x === 20) scrCtx.moveTo(x, y); else scrCtx.lineTo(x, y);
+    }
+    scrCtx.strokeStyle = isStormHUD ? `rgba(251,146,60,${0.35 + u * 0.6})` : `rgba(90,225,255,${0.28 + u * 0.62})`;
+    scrCtx.lineWidth = 1.5; scrCtx.stroke();
+  }
+
+  scrCtx.fillStyle = '#ffffff'; scrCtx.font = 'bold 30px "Segoe UI", sans-serif'; scrCtx.textAlign = 'center';
+  scrCtx.fillText(isStormHUD ? 'DRIFT SYNC' : 'ATLANDIS V2', w / 2, h * 0.47);
+  scrCtx.fillStyle = isStormHUD ? '#fdba74' : '#8ef0ff'; scrCtx.font = '12px monospace'; scrCtx.textAlign = 'left';
+  scrCtx.fillText(isStormHUD ? '⚠ MASS 2,400T' : `BIN ${trashPct}%`, 22, 32);
+  scrCtx.textAlign = 'right'; scrCtx.fillStyle = isStormHUD ? '#fca5a5' : '#9efce0';
+  scrCtx.fillText(isStormHUD ? 'COAXIAL BAY' : (robotState === 'UNDERGROUND' ? 'BOT: DOCKED' : `BOT (${crabPos.x.toFixed(1)}, ${crabPos.z.toFixed(1)})`), w - 22, 32);
+  scrCtx.textAlign = 'center'; scrCtx.fillStyle = isStormHUD ? '#ffedd5' : '#d6f8ff'; scrCtx.font = 'bold 12px monospace';
+  scrCtx.fillText(modeLabel, w / 2, h - 22);
+  scrTex.needsUpdate = true;
+}
+
+
+// ---------------------------------------------------------------------------
+// 8b. Console screen OS
+//   home   : minimal menu (PLAY / STATUS)
+//   fpv    : robot first-person camera feed + HUD (beach clean-up game)
+//   status : system page
+//   PLAY -> launch film -> camera returns to the console -> screen shows the robot's view.
+//   Drive (WASD / arrows) over beach trash to pick it up (stacks on the robot's back),
+//   then drive to the trash bin's drop slot to deposit it.
+// Input: arrows / joystick, ENTER (= X) confirm, ESC (= Y) back, or click on the screen.
+// ---------------------------------------------------------------------------
+const SCR = { mode: 'home', sel: 0, keys: { left: false, right: false, up: false, down: false }, lastT: 0, toast: '', toastT: 0 };
+const SCR_C = { bg0: '#e9f3f9', bg1: '#ffffff', line: 'rgba(15, 23, 42, 0.12)', accent: '#0284c7',
+  text: '#0f172a', dim: 'rgba(51, 65, 85, 0.62)', warn: '#c2410c', good: '#15803d' };
+const SCR_FONT = '"Consolas", "Courier New", monospace';
+const GAME = { active: false, pendingAfterFilm: false, carried: [], beach: [], delivered: 0, total: 0, capacity: 6, done: false };
+function scrItems() {
+  const items = [{ id: 'play', label: GAME.active && robotState === 'DEPLOYED' ? 'RESUME' : 'PLAY', sub: 'BEACH CLEAN-UP' }];
+  if (robotState === 'DEPLOYED') items.push({ id: 'home', label: 'HOME', sub: 'RETURN TO BAY  [H]' });
+  items.push({ id: 'status', label: 'STATUS', sub: 'MARK-IV' });
+  return items;
+}
+const SCR_TILE = { y: 72, h: 118, w: 176, gap: 18 };
+function scrTileW(n) { return n > 2 ? 148 : SCR_TILE.w; }
+function scrTileX(i, n) { const w = scrTileW(n), total = n * w + (n - 1) * SCR_TILE.gap; return (SCR_W - total) / 2 + i * (w + SCR_TILE.gap); }
+function scrToast(msg, secs = 1.8) { SCR.toast = msg; SCR.toastT = secs; }
+
+function scrActivate(id) {
+  pressButtonVisual('X');
+  if (id === 'status') { SCR.mode = 'status'; return; }
+  if (id === 'home') { goHome(); return; }
+  if (id === 'play') {
+    if (robotState === 'DEPLOYED') { beginGameSession(); return; }
+    if (robotState === 'UNDERGROUND') { GAME.pendingAfterFilm = true; startEpicCinemaLaunch(); return; }
+    scrToast('PLEASE WAIT');
+  }
+}
+function scrBack() {
+  pressButtonVisual('Y');
+  if (SCR.mode !== 'home') SCR.mode = 'home';
+}
+function scrConfirm() {
+  if (SCR.mode === 'home') scrActivate(scrItems()[SCR.sel].id);
+  else if (SCR.mode === 'status') scrBack();
+  else if (SCR.mode === 'fpv' && GAME.done) { pressButtonVisual('X'); spawnBeachTrash(); }
+}
+function scrHandleKey(e, down) {
+  if (robotState === 'EPIC_LAUNCH') return false;
+  const map = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' };
+  if (map[e.key]) {
+    const dirKey = map[e.key];
+    SCR.keys[dirKey] = down;
+    if (SCR.mode === 'fpv') {
+      // arrows drive the robot just like WASD while the robot view is on screen
+      const drive = { up: 'w', down: 's', left: 'a', right: 'd' }[dirKey];
+      keys[drive] = down;
+    } else if (down && SCR.mode === 'home') {
+      const n = scrItems().length;
+      if (dirKey === 'left') SCR.sel = (SCR.sel + n - 1) % n;
+      if (dirKey === 'right') SCR.sel = (SCR.sel + 1) % n;
+    }
+    return true;
+  }
+  if (!down) return false;
+  if (e.key === 'h' || e.key === 'H') { goHome(); return true; }
+  if (e.key === 'Enter') { scrConfirm(); return true; }
+  if (e.key === 'Escape' || e.key === 'Backspace') { scrBack(); return true; }
+  return false;
+}
+function scrPointer(x, y) {
+  if (robotState === 'EPIC_LAUNCH') return;
+  if (SCR.mode === 'home') {
+    const items = scrItems();
+    for (let i = 0; i < items.length; i++) {
+      const tx = scrTileX(i, items.length);
+      if (x >= tx && x <= tx + scrTileW(items.length) && y >= SCR_TILE.y && y <= SCR_TILE.y + SCR_TILE.h) { SCR.sel = i; scrActivate(items[i].id); return; }
+    }
+  } else if (SCR.mode === 'status') scrBack();
+  else if (SCR.mode === 'fpv' && y < 40 && x < 90) scrBack();          // tap "MENU" corner
+  else if (SCR.mode === 'fpv' && y < 40 && x > 198 && x < 290) goHome(); // tap "HOME" tab
+  else if (SCR.mode === 'fpv' && GAME.done) scrConfirm();
+}
+
+// ---- Beach trash game -------------------------------------------------------
+const beachTrashGroup = new THREE.Group();
+scene.add(beachTrashGroup);
+function spawnBeachTrash(count = 7) { // 1 / 3 / 5 / 7 delivered -> crab / star / jellyfish / sweetlips on the result screen
+  GAME.beach.forEach((t) => beachTrashGroup.remove(t.mesh));
+  GAME.beach = []; GAME.done = false; GAME.delivered = 0; GAME.total = count;
+  let tries = 0;
+  while (GAME.beach.length < count && tries++ < 400) {
+    const x = -3.6 + Math.random() * 7.2, z = -4.0 + Math.random() * 8.2;
+    if (Math.hypot(x - CONSOLE_X, z - CONSOLE_Z) < 1.35) continue;
+    if (Math.hypot(x - BIN_POS.x, z - BIN_POS.z) < 1.0) continue;
+    if (GAME.beach.some((b) => Math.hypot(b.mesh.position.x - x, b.mesh.position.z - z) < 0.6)) continue;
+    const mesh = createTrashMesh(GAME.beach.length + 3);
+    mesh.position.set(x, 0.035, z);
+    mesh.rotation.set(Math.PI / 2 * (Math.random() < 0.6 ? 1 : 0), Math.random() * Math.PI * 2, 0);
+    beachTrashGroup.add(mesh);
+    GAME.beach.push({ mesh });
+  }
+}
+function beginGameSession() {
+  GAME.active = true; GAME.pendingAfterFilm = false;
+  if (!GAME.beach.length && !GAME.carried.length) spawnBeachTrash();
+  SCR.mode = 'fpv';
+  setCameraFOV(44);
+  camera.position.copy(camPresets.deck.pos);
+  controls.target.copy(camPresets.deck.target);
+  setStatus('🎮 Screen shows the robot view · drive with WASD / arrow keys · pick up beach trash and drop it in the bin');
+}
+// ---- End of a run: robot is back in the bay -> result on the console screen ---
+// The result page is a normal HTML page, so it can't be drawn into the WebGL screen texture.
+// Instead an iframe is placed exactly on the screen's display face with CSS3DRenderer.
+const RESULT_PX_W = 1280;                       // iframe layout width; height follows the screen's aspect
+const cssRenderer = new CSS3DRenderer({ element: document.getElementById('screenCssLayer') });
+cssRenderer.setSize(window.innerWidth, window.innerHeight);
+const resultFrame = document.createElement('iframe');
+resultFrame.id = 'resultFrame'; resultFrame.title = 'Clean-up result'; resultFrame.tabIndex = -1;
+const resultActions = document.getElementById('resultActions');
+let resultOpen = false, resultFallbackTimer = null, resultCss = null, resultScreenW = 0;
+function ensureResultOnScreen() {
+  if (resultCss || !screenMesh) return !!resultCss;
+  const g = screenMesh.geometry; g.computeBoundingBox();
+  const bb = g.boundingBox, w = bb.max.x - bb.min.x, d = bb.max.z - bb.min.z;
+  resultFrame.style.width = RESULT_PX_W + 'px';
+  resultFrame.style.height = Math.round(RESULT_PX_W * d / w) + 'px';
+  resultCss = new CSS3DObject(resultFrame);
+  // display face = local +Y; page top = local -Z (matches the screen canvas UVs)
+  resultCss.position.set((bb.min.x + bb.max.x) / 2, bb.max.y + 0.0015, (bb.min.z + bb.max.z) / 2);
+  resultCss.rotation.x = -Math.PI / 2;
+  resultCss.scale.setScalar(w / RESULT_PX_W);
+  resultCss.visible = false;
+  screenMesh.add(resultCss);
+  resultScreenW = w;
+  return true;
+}
+// camera shot square-on to the screen, framing it with a little margin
+function screenCamShot() {
+  screenMesh.updateWorldMatrix(true, false);
+  const c = new THREE.Vector3(), n = new THREE.Vector3(0, 1, 0), s = new THREE.Vector3();
+  resultCss.getWorldPosition(c);
+  n.transformDirection(screenMesh.matrixWorld);
+  screenMesh.getWorldScale(s);
+  const wWorld = resultScreenW * s.x;
+  const vFov = THREE.MathUtils.degToRad(44), hFov = 2 * Math.atan(Math.tan(vFov / 2) * camera.aspect);
+  const dist = Math.max((wWorld / 0.72) / (2 * Math.tan(hFov / 2)), (wWorld * 0.5 / 0.62) / (2 * Math.tan(vFov / 2)));
+  return { pos: c.clone().addScaledVector(n, dist), target: c };
+}
+function endGameSession() {
+  if (!GAME.active) return;
+  const n = GAME.delivered;
+  GAME.active = false;
+  GAME.carried.forEach((m) => crabGroup.remove(m)); // anything still carried doesn't count
+  GAME.carried = [];
+  SCR.mode = 'home'; SCR.sel = 0;
+  if (n > 0) showResult(n);
+  else scrToast('NO TRASH DELIVERED', 2.5);
+}
+function showResult(n) {
+  resultOpen = true;
+  ['w', 'a', 's', 'd'].forEach((k) => { keys[k] = false; });
+  resultActions.classList.remove('show');
+  if (!ensureResultOnScreen()) { resultOpen = false; return; }
+  resultFrame.src = `result/index.html?embed=1&bottles=${n}&t=${Date.now()}`;
+  resultCss.visible = true;
+  requestAnimationFrame(() => resultFrame.classList.add('show'));
+  setCameraFOV(44);
+  camLerpTarget = screenCamShot();
+  clearTimeout(resultFallbackTimer);
+  resultFallbackTimer = setTimeout(() => resultActions.classList.add('show'), 16000); // in case the done message never arrives
+}
+function closeResult(playAgain) {
+  if (!resultOpen) return;
+  resultOpen = false;
+  clearTimeout(resultFallbackTimer);
+  resultFrame.classList.remove('show');
+  resultActions.classList.remove('show');
+  setTimeout(() => { if (!resultOpen) { resultFrame.src = 'about:blank'; resultCss.visible = false; } }, 700);
+  spawnBeachTrash();           // fresh beach for the next run
+  if (playAgain) scrActivate('play');
+  else camLerpTarget = { pos: camPresets.deck.pos.clone(), target: camPresets.deck.target.clone() }; // ease back out to the console deck
+}
+window.addEventListener('message', (e) => {
+  if (e.data && e.data.type === 'atlandis-result-done' && resultOpen) {
+    clearTimeout(resultFallbackTimer);
+    resultActions.classList.add('show');
+  }
+});
+document.getElementById('btnResultAgain').addEventListener('click', () => closeResult(true));
+document.getElementById('btnResultClose').addEventListener('click', () => closeResult(false));
+
+function updateBeachGame(dt) {
+  if (!GAME.active || robotState !== 'DEPLOYED') return;
+  const cp = crabGroup.position;
+  // pick up
+  if (GAME.carried.length < GAME.capacity) {
+    for (let i = GAME.beach.length - 1; i >= 0; i--) {
+      const b = GAME.beach[i];
+      if (Math.hypot(b.mesh.position.x - cp.x, b.mesh.position.z - cp.z) < 0.34) {
+        GAME.beach.splice(i, 1);
+        beachTrashGroup.remove(b.mesh);
+        const n = GAME.carried.length;
+        b.mesh.position.set((n % 2 ? 0.05 : -0.05), 0.15 + n * 0.055, -0.06 - (n % 3) * 0.03);
+        b.mesh.rotation.set(Math.PI / 2, n * 1.3, (n % 2) * 0.4);
+        crabGroup.add(b.mesh);
+        GAME.carried.push(b.mesh);
+        playSfx('joint');
+        scrToast('+1  PICKED UP', 1.0);
+        if (GAME.carried.length >= GAME.capacity) scrToast('FULL  ->  GO TO BIN', 2.0);
+        break;
+      }
+    }
+  }
+  // deposit at the bin's drop slot
+  if (GAME.carried.length) {
+    const dBin = Math.hypot(cp.x - BIN_POS.x, cp.z - BIN_POS.z);
+    if (dBin < BIN_R + 0.70) {
+      if (!binHatchOpen) { binHatchOpen = true; updateBinUI(); }
+      const n = GAME.carried.length;
+      GAME.carried.forEach((m) => crabGroup.remove(m));
+      GAME.carried = [];
+      for (let k = 0; k < n; k++) addTrashItem(true);
+      GAME.delivered += n;
+      playSfx('steam');
+      scrToast('DELIVERED  ' + n, 1.6);
+      setStatus(`Delivered ${n} item${n > 1 ? 's' : ''} · cleaned ${GAME.delivered}/${GAME.total}`);
+      if (GAME.delivered >= GAME.total && !GAME.beach.length) { GAME.done = true; scrToast('BEACH CLEAN', 3.5); }
+    }
+  }
+}
+
+// ---- Robot first-person camera -> screen ------------------------------------
+const robotCam = new THREE.PerspectiveCamera(68, 2.1, 0.03, 60);
+const fpvTarget = new THREE.WebGLRenderTarget(1024, 488, { colorSpace: THREE.SRGBColorSpace });
+fpvTarget.texture.flipY = false;
+fpvTarget.texture.repeat.set(1, -1); fpvTarget.texture.offset.set(0, 1); // match the canvas UV orientation
+fpvTarget.texture.wrapT = THREE.RepeatWrapping;
+const hudCanvas = document.createElement('canvas'); hudCanvas.width = 1024; hudCanvas.height = 512;
+const hudCtx = hudCanvas.getContext('2d');
+const hudTex = new THREE.CanvasTexture(hudCanvas); hudTex.colorSpace = THREE.SRGBColorSpace; hudTex.flipY = false;
+let screenHud = null;
+const _v = new THREE.Vector3();
+function renderRobotView() {
+  _v.set(0, 0.175, 0.40); crabGroup.localToWorld(robotCam.position.copy(_v));
+  _v.set(0, 0.06, 1.8); crabGroup.localToWorld(_v);
+  robotCam.lookAt(_v);
+  const prevMap = screenMesh.material.map;
+  screenMesh.visible = false; if (screenHud) screenHud.visible = false;
+  renderer.setRenderTarget(fpvTarget);
+  renderer.render(scene, robotCam);
+  renderer.setRenderTarget(null);
+  screenMesh.visible = true; if (screenHud) screenHud.visible = true;
+  if (prevMap !== fpvTarget.texture) {
+    screenMesh.material.map = fpvTarget.texture; screenMesh.material.emissiveMap = fpvTarget.texture; screenMesh.material.needsUpdate = true;
+  }
+}
+function restoreCanvasScreen() {
+  if (screenMesh && screenMesh.material.map !== scrTex) {
+    screenMesh.material.map = scrTex; screenMesh.material.emissiveMap = scrTex; screenMesh.material.needsUpdate = true;
+  }
+}
+function ensureScreenHud() {
+  if (screenHud || !screenMesh) return;
+  screenHud = new THREE.Mesh(screenMesh.geometry, new THREE.MeshBasicMaterial({
+    map: hudTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  screenHud.renderOrder = 5;
+  screenMesh.add(screenHud);
+  screenHud.scale.setScalar(1.003);
+}
+function drawFpvHud(t) {
+  const c = hudCtx;
+  c.setTransform(2, 0, 0, 2, 0, 0);
+  c.clearRect(0, 0, SCR_W, SCR_H);
+  // top bar
+  c.fillStyle = 'rgba(255, 255, 255, 0.82)'; c.fillRect(0, 0, SCR_W, 30);
+  c.font = '700 11px ' + SCR_FONT; c.textBaseline = 'middle';
+  c.textAlign = 'left'; c.fillStyle = SCR_C.dim; c.fillText('◀ MENU', 12, 15);
+  c.fillStyle = SCR_C.text; c.fillText(spaced('MK-IV  CAM'), 82, 15);
+  if (Math.floor(t * 2) % 2 === 0) { c.fillStyle = '#ef4444'; c.beginPath(); c.arc(184, 15, 3.5, 0, Math.PI * 2); c.fill(); }
+  // HOME tab (one-key return)
+  const homing = robotState !== 'DEPLOYED';
+  c.fillStyle = homing ? SCR_C.accent : 'rgba(2, 132, 199, 0.10)'; c.fillRect(200, 6, 88, 18);
+  c.strokeStyle = SCR_C.accent; c.lineWidth = 1; c.strokeRect(200.5, 6.5, 87, 17);
+  c.fillStyle = homing ? '#ffffff' : SCR_C.accent; c.textAlign = 'center';
+  c.fillText(homing ? 'HOMING…' : '⌂ HOME  [H]', 244, 15); c.textAlign = 'left';
+  c.textAlign = 'right'; c.fillStyle = SCR_C.text;
+  c.fillText(`CARRY ${GAME.carried.length}/${GAME.capacity}    CLEANED ${GAME.delivered}/${GAME.total}`, SCR_W - 12, 15);
+  // crosshair / frame corners
+  c.strokeStyle = 'rgba(15, 23, 42, 0.55)'; c.lineWidth = 1.2;
+  const cx = SCR_W / 2, cy = SCR_H / 2 + 12;
+  c.beginPath(); c.moveTo(cx - 10, cy); c.lineTo(cx - 4, cy); c.moveTo(cx + 4, cy); c.lineTo(cx + 10, cy);
+  c.moveTo(cx, cy - 10); c.lineTo(cx, cy - 4); c.moveTo(cx, cy + 4); c.lineTo(cx, cy + 10); c.stroke();
+  [[14, 42, 1, 1], [SCR_W - 14, 42, -1, 1], [14, SCR_H - 14, 1, -1], [SCR_W - 14, SCR_H - 14, -1, -1]].forEach(([x, y, sx, sy]) => {
+    c.beginPath(); c.moveTo(x, y + 12 * sy); c.lineTo(x, y); c.lineTo(x + 12 * sx, y); c.stroke();
+  });
+  // nearest target bearing
+  const cp = crabGroup.position;
+  let goal = null, label = '';
+  if (GAME.carried.length >= GAME.capacity || (GAME.carried.length && !GAME.beach.length)) { goal = BIN_POS; label = 'BIN'; }
+  else if (GAME.beach.length) {
+    let best = 1e9; GAME.beach.forEach((b) => { const d = Math.hypot(b.mesh.position.x - cp.x, b.mesh.position.z - cp.z); if (d < best) { best = d; goal = b.mesh.position; } });
+    label = 'TRASH';
+  }
+  if (goal) {
+    const d = Math.hypot(goal.x - cp.x, goal.z - cp.z);
+    const tag = `NEAREST ${label}  ${d.toFixed(1)} m`;
+    c.font = '10px ' + SCR_FONT; const tw = c.measureText(tag).width + 18;
+    c.fillStyle = 'rgba(255, 255, 255, 0.82)'; c.fillRect(SCR_W / 2 - tw / 2, SCR_H - 26, tw, 18);
+    c.textAlign = 'center'; c.fillStyle = SCR_C.accent; c.fillText(tag, SCR_W / 2, SCR_H - 16);
+  }
+  if (SCR.toastT > 0 || GAME.done) {
+    const msg = GAME.done && SCR.toastT <= 0 ? 'BEACH CLEAN  -  ENTER TO REPLAY' : spaced(SCR.toast);
+    c.font = '700 16px ' + SCR_FONT; const mw = c.measureText(msg).width + 28;
+    c.fillStyle = 'rgba(255, 255, 255, 0.85)'; c.fillRect(SCR_W / 2 - mw / 2, 44, mw, 24);
+    c.textAlign = 'center'; c.fillStyle = GAME.done ? SCR_C.good : SCR_C.text; c.fillText(msg, SCR_W / 2, 58);
+  }
+  hudTex.needsUpdate = true;
+}
+
+// ---- menu / status drawing --------------------------------------------------
+function spaced(txt) { return txt.split('').join(' '); }
+function scrFrame(title, right) {
+  const c = scrCtx;
+  const bg = c.createLinearGradient(0, 0, 0, SCR_H);
+  bg.addColorStop(0, SCR_C.bg1); bg.addColorStop(1, SCR_C.bg0);
+  c.fillStyle = bg; c.fillRect(0, 0, SCR_W, SCR_H);
+  c.strokeStyle = SCR_C.line; c.lineWidth = 1;
+  c.beginPath(); c.moveTo(18, 40); c.lineTo(SCR_W - 18, 40); c.stroke();
+  c.textBaseline = 'alphabetic';
+  c.font = '700 13px ' + SCR_FONT; c.textAlign = 'left'; c.fillStyle = SCR_C.text; c.fillText(title, 20, 29);
+  c.font = '11px ' + SCR_FONT; c.textAlign = 'right'; c.fillStyle = SCR_C.dim; c.fillText(right, SCR_W - 20, 29);
+}
+function scrHint(txt) {
+  const c = scrCtx;
+  c.font = '10px ' + SCR_FONT; c.textAlign = 'center'; c.fillStyle = SCR_C.dim;
+  c.fillText(txt, SCR_W / 2, SCR_H - 14);
+}
+function drawHome() {
+  const c = scrCtx;
+  scrFrame(spaced('ATLANDIS'), new Date().toTimeString().slice(0, 5));
+  const items = scrItems();
+  items.forEach((it, i) => {
+    const x = scrTileX(i, items.length), y = SCR_TILE.y, w = scrTileW(items.length), h = SCR_TILE.h;
+    const on = i === SCR.sel;
+    c.fillStyle = on ? 'rgba(2, 132, 199, 0.08)' : 'rgba(15, 23, 42, 0.025)'; c.fillRect(x, y, w, h);
+    c.strokeStyle = on ? SCR_C.accent : 'rgba(15, 23, 42, 0.14)'; c.lineWidth = on ? 1.5 : 1;
+    c.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+    if (on) { c.fillStyle = SCR_C.accent; c.fillRect(x, y + h - 3, w, 3); }
+    c.save(); c.translate(x + w / 2, y + 42); c.strokeStyle = on ? SCR_C.accent : SCR_C.dim; c.fillStyle = c.strokeStyle; c.lineWidth = 1.6;
+    if (it.id === 'play') { c.beginPath(); c.moveTo(-9, -12); c.lineTo(13, 0); c.lineTo(-9, 12); c.closePath(); c.stroke(); }
+    else if (it.id === 'home') { c.beginPath(); c.moveTo(-13, -1); c.lineTo(0, -13); c.lineTo(13, -1); c.moveTo(-9, -4); c.lineTo(-9, 12); c.lineTo(9, 12); c.lineTo(9, -4); c.moveTo(-3, 12); c.lineTo(-3, 4); c.lineTo(3, 4); c.lineTo(3, 12); c.stroke(); }
+    else { [-8, 0, 8].forEach((bx, k) => c.fillRect(bx - 2.5, 12 - (k + 1) * 7, 5, (k + 1) * 7)); }
+    c.restore();
+    c.textAlign = 'center';
+    c.font = '700 15px ' + SCR_FONT; c.fillStyle = on ? SCR_C.text : 'rgba(15, 23, 42, 0.62)';
+    c.fillText(spaced(it.label), x + w / 2, y + 84);
+    c.font = '9px ' + SCR_FONT; c.fillStyle = SCR_C.dim; c.fillText(it.sub, x + w / 2, y + 100);
+  });
+  scrHint('◀ ▶  SELECT      ENTER / X  CONFIRM');
+}
+function drawStatus(crabPos, trashPct) {
+  const c = scrCtx;
+  scrFrame(spaced('STATUS'), 'MK-IV');
+  const rows = [
+    ['UNIT', 'MARK-IV HORSESHOE'],
+    ['STATE', robotState === 'UNDERGROUND' ? 'DOCKED  /  BAY-02' : robotState === 'DEPLOYED' ? 'DEPLOYED' : robotState],
+    ['POSITION', robotState === 'UNDERGROUND' ? '--' : `${crabPos.x.toFixed(2)}  ${crabPos.z.toFixed(2)}`],
+    ['TRASH BIN', trashPct + '%'],
+    ['BEACH', GAME.total ? `${GAME.delivered}/${GAME.total} CLEANED` : '--'],
+  ];
+  rows.forEach(([k, v], i) => {
+    const y = 70 + i * 28;
+    c.textAlign = 'left'; c.font = '11px ' + SCR_FONT; c.fillStyle = SCR_C.dim; c.fillText(k, 40, y);
+    c.textAlign = 'right'; c.font = '700 13px ' + SCR_FONT; c.fillStyle = SCR_C.text; c.fillText(v, SCR_W - 40, y);
+    c.strokeStyle = SCR_C.line; c.beginPath(); c.moveTo(40, y + 9); c.lineTo(SCR_W - 40, y + 9); c.stroke();
+  });
+  scrHint('ESC / Y  BACK');
+}
+
+function updateScreenCanvas(t, modeLabel, crabPos, trashPct, isStormHUD) {
+  const dt = Math.min(0.1, Math.max(0, t - SCR.lastT)); SCR.lastT = t;
+  if (SCR.toastT > 0) SCR.toastT -= dt;
+  if (isStormHUD || robotState === 'EPIC_LAUNCH') { restoreCanvasScreen(); if (screenHud) screenHud.visible = false; drawStormScreen(t, modeLabel, crabPos, trashPct, isStormHUD); return; }
+  if (SCR.mode === 'fpv' && (robotState === 'DEPLOYED' || robotState === 'RETURNING')) { ensureScreenHud(); if (screenHud) screenHud.visible = true; drawFpvHud(t); return; }
+  if (SCR.mode === 'fpv') { SCR.mode = 'home'; SCR.sel = 0; scrToast('DOCKING  -  BAY-02', 3.0); } // robot back inside the bay
+  restoreCanvasScreen(); if (screenHud) screenHud.visible = false;
+  scrCtx.setTransform(2, 0, 0, 2, 0, 0);
+  if (SCR.mode === 'status') drawStatus(crabPos, trashPct); else drawHome();
+  if (SCR.toastT > 0) { scrCtx.textAlign = 'center'; scrCtx.font = '700 12px ' + SCR_FONT; scrCtx.fillStyle = SCR_C.warn; scrCtx.fillText(SCR.toast, SCR_W / 2, 60); }
+  scrTex.needsUpdate = true;
+}
+
+// ---------------------------------------------------------------------------
+// 9. Load Bundled V2 GLBs (Circular Console + Horseshoe Crab Robot)
+// ---------------------------------------------------------------------------
+function base64ToArrayBuffer(b64) {
+  const bin = atob(b64), bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return bytes.buffer;
+}
+
+const loader = new GLTFLoader();
+function loadGLB(key, fallbackUrl) {
+  return new Promise((resolve, reject) => {
+    if (window.ATLANDIS_MODELS && window.ATLANDIS_MODELS[key]) {
+      loader.parse(base64ToArrayBuffer(window.ATLANDIS_MODELS[key]), '', resolve, reject);
+    } else {
+      loader.load(fallbackUrl, resolve, undefined, reject);
+    }
+  });
+}
+
+let consoleRoot = null, joystickPivot = null;
+let screenMesh = null;
+let rearHatchL = null, rearHatchR = null;
+const btnRefs = { X: null, Y: null, Z: null };
+
+const crabGroup = new THREE.Group();
+crabGroup.position.set(BASE_POS.x, BASE_Y_DOWN, BASE_POS.z);
+crabGroup.rotation.y = CRAB_HOME_YAW;
+scene.add(crabGroup);
+
+let crabModel = null;
+const crabTailPivots = { j1: null, j2: null, j3: null };
+const crabDockLocalOffset = new THREE.Vector3(0, 0, 0);
+const CRAB_DOCK_POS = new THREE.Vector3(BASE_POS.x, 0.0, BASE_POS.z);
+
+const robotLights = {
+  coreLight: null,
+  coreMat: null,
+  opticMat: null,
+  jointMats: [],
+};
+
+function setRobotLightsPower(coreP, opticsP, j1P, j2P, j3P) {
+  if (robotLights.coreLight) robotLights.coreLight.intensity = coreP * 4.5;
+  if (robotLights.coreMat) {
+    robotLights.coreMat.emissiveIntensity = coreP * 3.5;
+    robotLights.coreMat.opacity = 0.15 + coreP * 0.85;
+  }
+  if (robotLights.opticMat) {
+    robotLights.opticMat.emissiveIntensity = opticsP * 4.0;
+    robotLights.opticMat.opacity = 0.10 + opticsP * 0.90;
+  }
+  const jVals = [j1P, j2P, j3P];
+  robotLights.jointMats.forEach((m, i) => {
+    const v = jVals[i] || 0;
+    m.emissiveIntensity = v * 3.5;
+    m.opacity = 0.15 + v * 0.85;
+  });
+}
+
+function placeCrabOnTurntable(yPos, extraSpinRad, zExtraOffset = 0.0) {
+  const totalYaw = CRAB_HOME_YAW + extraSpinRad;
+  const off = crabDockLocalOffset.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), extraSpinRad);
+  crabGroup.position.set(BASE_POS.x + off.x, yPos, BASE_POS.z + off.z + zExtraOffset);
+  crabGroup.rotation.y = totalYaw;
+  baseTurntable.rotation.y = extraSpinRad;
+}
+
+async function initModels() {
+  const [consoleGLTF, crabGLTF] = await Promise.all([
+    loadGLB('console_v2', './assets/atlandis_console_v2.glb'),
+    loadGLB('crab', './assets/horseshoe_crab.glb'),
+  ]);
+
+  consoleRoot = consoleGLTF.scene;
+  consoleRoot.position.set(CONSOLE_X, 0.0, CONSOLE_Z);
+  consoleRoot.traverse((child) => {
+    if (child.name === 'Rear_Hatch_L') rearHatchL = child;
+    if (child.name === 'Rear_Hatch_R') rearHatchR = child;
+    if (child.isMesh) {
+      child.castShadow = true; child.receiveShadow = true;
+      if (child.material && child.material.emissiveIntensity !== undefined) {
+        if (child.name === 'Console_Text_ATLANDIS') {
+          child.material.emissiveIntensity = 1.6;
+        } else if (child.name === 'Console_NameplateGlass') {
+          child.material.transparent = true;
+          child.material.opacity = 0.72;
+        } else if (child.name === 'Bay_ViewportGlass') {
+          child.material.transparent = true;
+          child.material.opacity = 0.34;
+          child.material.depthWrite = false;
+          child.castShadow = false;
+        } else {
+          child.material.emissiveIntensity = Math.min(child.material.emissiveIntensity, 1.1);
+        }
+      }
+      if (child.name === 'OLED_Screen_Display') {
+        screenMesh = child;
+        // The exported slab uses a cube-cross UV unwrap (display face only covers part of the texture,
+        // mirrored). Re-project UVs straight across the display plane: u = left->right for the operator,
+        // v = 0 at the far/top edge (local -Z) so canvas text reads upright.
+        {
+          const g = child.geometry; g.computeBoundingBox();
+          const bb = g.boundingBox, pos = g.attributes.position, uv = g.attributes.uv;
+          const w = bb.max.x - bb.min.x, d = bb.max.z - bb.min.z;
+          for (let i = 0; i < pos.count; i++) uv.setXY(i, (pos.getX(i) - bb.min.x) / w, (pos.getZ(i) - bb.min.z) / d);
+          uv.needsUpdate = true;
+        }
+        child.material = new THREE.MeshStandardMaterial({
+          map: scrTex, emissive: new THREE.Color(0xffffff), emissiveMap: scrTex,
+          emissiveIntensity: 0.85, roughness: 0.18, metalness: 0.05,
+        });
+      }
+      if (child.name === 'Button_X_Cap') btnRefs.X = child;
+      if (child.name === 'Button_Y_Cap') btnRefs.Y = child;
+      if (child.name === 'Button_Z_Cap') btnRefs.Z = child;
+    }
+  });
+
+  const jShaft = consoleRoot.getObjectByName('Joystick_Shaft');
+  const jBall  = consoleRoot.getObjectByName('Joystick_CrystalBall');
+  if (jShaft) {
+    joystickPivot = new THREE.Group();
+    const basePos = jShaft.position.clone(); basePos.y -= 0.036;
+    joystickPivot.position.copy(basePos);
+    consoleRoot.add(joystickPivot);
+    joystickPivot.attach(jShaft);
+    if (jBall && jBall.parent !== jShaft) joystickPivot.attach(jBall);
+  }
+  scene.add(consoleRoot);
+
+  crabModel = crabGLTF.scene;
+  crabModel.scale.setScalar(1.02);
+
+  const parts = {};
+  crabModel.traverse((child) => {
+    if (child.isMesh) {
+      child.castShadow = true; child.receiveShadow = true;
+      const n = child.name.toLowerCase();
+      if (n.includes('body_front_left')) parts.headL = child;
+      else if (n.includes('body_front_right')) parts.headR = child;
+      else if (n.includes('tracked_chassis') || n === 'chassis') parts.chassis = child;
+      else if (n.includes('joint_cap_j1')) parts.cap1 = child;
+      else if (n.includes('joint_cap_j2')) parts.cap2 = child;
+      else if (n.includes('joint_cap_j3')) parts.cap3 = child;
+      else if (n.includes('tail_seg1')) parts.seg1 = child;
+      else if (n.includes('tail_seg2')) parts.seg2 = child;
+      else if (n.includes('tail_seg3')) parts.seg3 = child;
+    }
+  });
+
+  crabModel.updateMatrixWorld(true);
+  if (parts.headL && parts.headR && parts.seg3) {
+    const hL = new THREE.Box3().setFromObject(parts.headL).getCenter(new THREE.Vector3());
+    const hR = new THREE.Box3().setFromObject(parts.headR).getCenter(new THREE.Vector3());
+    const hMid = hL.add(hR).multiplyScalar(0.5);
+    const tC = new THREE.Box3().setFromObject(parts.seg3).getCenter(new THREE.Vector3());
+    crabModel.rotation.y = -Math.atan2(hMid.x - tC.x, hMid.z - tC.z);
+  } else {
+    crabModel.rotation.y = Math.PI;
+  }
+
+  crabGroup.add(crabModel);
+  crabGroup.updateMatrixWorld(true);
+  if (parts.chassis) {
+    const chWC = new THREE.Box3().setFromObject(parts.chassis).getCenter(new THREE.Vector3());
+    const chLocal = crabGroup.worldToLocal(chWC.clone());
+    crabModel.position.x -= chLocal.x;
+    crabModel.position.z -= chLocal.z;
+    crabGroup.updateMatrixWorld(true);
+  }
+
+  const wholeBox = new THREE.Box3().setFromObject(crabModel);
+  const wholeCW = wholeBox.getCenter(new THREE.Vector3());
+  crabDockLocalOffset.set(crabGroup.position.x - wholeCW.x, 0, crabGroup.position.z - wholeCW.z);
+  CRAB_DOCK_POS.set(BASE_POS.x + crabDockLocalOffset.x, 0, BASE_POS.z + crabDockLocalOffset.z);
+
+  robotLights.coreMat = new THREE.MeshStandardMaterial({
+    color: 0x38bdf8, emissive: new THREE.Color(0x00e5ff), emissiveIntensity: 0.0,
+    transparent: true, opacity: 0.15, roughness: 0.1,
+  });
+  const coreMesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.036, 1), robotLights.coreMat);
+  coreMesh.position.set(0, 0.082, 0.02);
+  crabGroup.add(coreMesh);
+
+  robotLights.coreLight = new THREE.PointLight(0x22e6ff, 0.0, 1.4);
+  robotLights.coreLight.position.set(0, 0.075, 0.02);
+  crabGroup.add(robotLights.coreLight);
+
+  if (parts.cap1 && parts.cap2 && parts.cap3 && parts.seg1 && parts.seg2 && parts.seg3) {
+    const getWC = (o) => new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3());
+    const p1 = getWC(parts.cap1), p2 = getWC(parts.cap2), p3 = getWC(parts.cap3);
+
+    const addJointBeacon = (parentObj, localPos) => {
+      const jm = new THREE.MeshStandardMaterial({
+        color: 0x7dd3fc, emissive: new THREE.Color(0x00e5ff), emissiveIntensity: 0.0,
+        transparent: true, opacity: 0.15,
+      });
+      robotLights.jointMats.push(jm);
+      const b = new THREE.Mesh(new THREE.SphereGeometry(0.011, 10, 10), jm);
+      b.position.copy(localPos);
+      b.position.y += 0.014;
+      parentObj.add(b);
+    };
+
+    const pivot1 = new THREE.Group();
+    pivot1.position.copy(crabGroup.worldToLocal(p1.clone()));
+    crabGroup.add(pivot1);
+    crabGroup.updateMatrixWorld(true);
+    pivot1.attach(parts.seg1);
+    pivot1.attach(parts.cap2);
+    addJointBeacon(pivot1, new THREE.Vector3(0, 0, 0));
+
+    const pivot2 = new THREE.Group();
+    pivot2.position.copy(pivot1.worldToLocal(p2.clone()));
+    pivot1.add(pivot2);
+    crabGroup.updateMatrixWorld(true);
+    pivot2.attach(parts.seg2);
+    pivot2.attach(parts.cap3);
+    addJointBeacon(pivot2, new THREE.Vector3(0, 0, 0));
+
+    const pivot3 = new THREE.Group();
+    pivot3.position.copy(pivot2.worldToLocal(p3.clone()));
+    pivot2.add(pivot3);
+    crabGroup.updateMatrixWorld(true);
+    pivot3.attach(parts.seg3);
+    addJointBeacon(pivot3, new THREE.Vector3(0, 0, 0));
+
+    crabTailPivots.j1 = pivot1;
+    crabTailPivots.j2 = pivot2;
+    crabTailPivots.j3 = pivot3;
+  }
+
+  placeCrabOnTurntable(BASE_Y_DOWN, 0);
+  crabGroup.updateMatrixWorld(true);
+  document.getElementById('loading').classList.add('hidden');
+}
+
+initModels().catch((err) => {
+  console.error('Model load error:', err);
+  document.getElementById('statusText').textContent = 'Failed to load models';
+});
+
+// ---------------------------------------------------------------------------
+// 10. V2 Cinema Launch Director (Coaxial Deep Silo -> Curved Rear Hatch Rollout -> Sunny Reveal!)
+// ---------------------------------------------------------------------------
+let binHatchOpen = false, binRaised = false;
+let binHatchAnim = 0.0, binLiftAnim = 0.0;
+
+let manualRearDoorsOpen = false;
+let rearDoorAnim = 0.0; // 0 = closed, 1 = curved doors slid +/-52 deg into cylinder wall!
+
+let robotState = 'UNDERGROUND'; // 'UNDERGROUND' | 'EPIC_LAUNCH' | 'DEPLOYED' | 'RETURNING' | 'LOWERING'
+let baseLiftAnim = 0.0;
+
+const BREATH_START  = 2.20;
+const BREATH_PERIOD = 2.30;
+const BREATH_COUNT  = 2;
+const BREATH_GAP    = 1.20;
+const BREATH_END    = BREATH_START + BREATH_PERIOD * BREATH_COUNT + BREATH_GAP * (BREATH_COUNT - 1); // 8.00s real
+const STORY_FREEZE  = 4.70;
+const GLOW3_START   = BREATH_END + BREATH_GAP; // 9.20s real
+const STORY_HOLD    = Math.max(0, GLOW3_START - 4.75);
+const TREMOR_LEN    = 2.50;
+const TREMOR_HOLD   = Math.max(0, TREMOR_LEN - 0.70);
+const STORY_HOLDS   = [ { at: STORY_FREEZE, dur: STORY_HOLD }, { at: 8.00, dur: TREMOR_HOLD } ];
+const STORY_DURATION = 23.80; // S5 lock & hold -> S6 heavy side-on roll-out
+const S5_END         = 16.80;  // S5: lock impact + hold (robot stays put)
+const ROLL_START     = 17.10;  // S6: robot starts to creep out of the rear portal
+const ROLL_LEN       = 6.20;   // slow, heavy roll-out at constant (linear) speed
+const S3_END         = 15.60;
+const S3B_START      = 12.00; // S3 (static top-down in the shaft) -> S4 (rear curved doors open)
+const LOCK_T         = 15.35; // doors finish opening == platform reaches the bay == LOCK IMPACT (inside S4)
+// Slow-motion stretches: S3 (top-down ascent) and S4 (rear doors) play their story span over a longer real time
+const S3_REAL_LEN    = 6.00;  // story 8.4 -> 12.0 (3.6s) shown over 6.0s
+const S4_REAL_LEN    = 6.50;  // story 12.0 -> 15.6 (3.6s) shown over 6.5s
+const STORY_STRETCHES = [ { from: 8.40, to: S3B_START, realLen: S3_REAL_LEN }, { from: S3B_START, to: S3_END, realLen: S4_REAL_LEN } ];
+// Piecewise-linear (real, story) breakpoints built from holds + stretches
+const TIME_KEYS = (() => {
+  const ev = [];
+  STORY_HOLDS.forEach((h) => ev.push({ at: h.at, realLen: h.dur, storyLen: 0 }));
+  STORY_STRETCHES.forEach((st) => ev.push({ at: st.from, realLen: st.realLen, storyLen: st.to - st.from }));
+  ev.sort((a, b) => a.at - b.at);
+  const keys = [[0, 0]];
+  let r = 0, sT = 0;
+  ev.forEach((e) => {
+    r += e.at - sT; sT = e.at; keys.push([r, sT]);
+    r += e.realLen; sT += e.storyLen; keys.push([r, sT]);
+  });
+  r += STORY_DURATION - sT; keys.push([r, STORY_DURATION]);
+  return keys;
+})();
+const LAUNCH_DURATION = TIME_KEYS[TIME_KEYS.length - 1][0];
+
+// Straight-line S2 camera path inside deep silo (preserved from V1 refinement!)
+const S2_CAM_PATH = new THREE.LineCurve3(new THREE.Vector3(0, 1.10, 0.40), new THREE.Vector3(0, 0.035, -0.58));
+const S2_TGT_PATH = new THREE.LineCurve3(new THREE.Vector3(0, 0.00, 0.42), new THREE.Vector3(0, 0.065, -0.22));
+
+function storyTime(r) {
+  for (let n = 1; n < TIME_KEYS.length; n++) {
+    const [r0, s0] = TIME_KEYS[n - 1], [r1, s1] = TIME_KEYS[n];
+    if (r <= r1) return r1 > r0 ? s0 + (s1 - s0) * (r - r0) / (r1 - r0) : s1;
+  }
+  return STORY_DURATION;
+}
+function realTime(st) { // real time where story time `st` is first reached
+  for (let n = 1; n < TIME_KEYS.length; n++) {
+    const [r0, s0] = TIME_KEYS[n - 1], [r1, s1] = TIME_KEYS[n];
+    if (st <= s1) return s1 > s0 ? r0 + (r1 - r0) * (st - s0) / (s1 - s0) : r0;
+  }
+  return LAUNCH_DURATION;
+}
+
+let launchClock  = 0.0;
+let launchPaused = false;
+let debugFreeCam = false;
+let stormLevel   = 0.0;
+let flashLevel   = 0.0;
+let shakeAmount  = 0.0;
+let steamTimer   = 0.0;
+let lastAudioT   = -1.0;
+
+const debugTimeline = document.getElementById('debugTimeline');
+const dbgScrubber   = document.getElementById('dbgScrubber');
+const dbgPlayPause  = document.getElementById('dbgPlayPause');
+const dbgReadout    = document.getElementById('dbgReadout');
+const dbgFreeCamBtn = document.getElementById('dbgFreeCam');
+const btnToggleDebug = document.getElementById('btnToggleDebug');
+const dbgShotPills  = Array.from(document.querySelectorAll('.dbg-shot-pill'));
+
+(function alignShotPills() {
+  const storyStarts = [0.0, 2.2, 8.4, S3B_START, S3_END, S5_END];
+  const realStarts = storyStarts.map(realTime);
+  dbgScrubber.max = LAUNCH_DURATION.toFixed(2);
+  dbgShotPills.forEach((pill, i) => {
+    pill.dataset.jump = realStarts[i].toFixed(2);
+    pill.textContent = pill.textContent.replace(/\([\d.]+s\)/, `(${realStarts[i].toFixed(1)}s)`);
+  });
+  const widths = realStarts.map((st, i) => ((realStarts[i + 1] ?? LAUNCH_DURATION) - st).toFixed(3) + 'fr');
+  document.querySelector('.dbg-shots').style.gridTemplateColumns = widths.join(' ');
+})();
+// debug timeline removed from the UI (kept in code, hidden)
+if (/[?&]export=1/.test(location.search)) document.body.classList.add('export-mode');
+
+function setDebugOpen(open) {
+  debugTimeline.classList.toggle('open', open);
+  document.body.classList.toggle('debug-open', open);
+  btnToggleDebug.classList.toggle('active', open);
+}
+btnToggleDebug.addEventListener('click', () => setDebugOpen(!debugTimeline.classList.contains('open')));
+document.getElementById('dbgClose').addEventListener('click', () => setDebugOpen(false));
+
+function enterScrubAt(newTime, keepPaused = true) {
+  const clamped = Math.max(0, Math.min(LAUNCH_DURATION, newTime));
+  if (robotState !== 'EPIC_LAUNCH') {
+    robotState = 'EPIC_LAUNCH';
+    patrolMode = false;
+    camLerpTarget = null;
+    document.getElementById('btnZ').classList.remove('active');
+    btnRobotDeploy.classList.add('active');
+    btnRobotDeploy.textContent = '▼ Recall crab to the bay below the console';
+  }
+  launchClock = clamped;
+  launchPaused = keepPaused;
+  lastAudioT = clamped;
+  stopCinemaAudioImmediate();
+  dbgScrubber.value = clamped.toFixed(2);
+  dbgPlayPause.textContent = launchPaused ? '▶ Play' : '⏸ Pause';
+  dbgPlayPause.classList.toggle('active', !launchPaused);
+  const sClamped = storyTime(clamped);
+  if (sClamped >= 6.15 && sClamped < S3_END && steamPuffs.length < 14) {
+    const liftU = Math.min(1.0, Math.max(0.0, (sClamped - 8.6) / (LOCK_T - 8.6)));
+    const ySample = THREE.MathUtils.lerp(BASE_Y_DOWN, BASE_Y_UP, easeInOutQuad(liftU));
+    spawnBilateralSiloSteam(ySample, 5);
+  } else if (sClamped >= S3_END && sClamped < 18.8 && steamPuffs.length < 16) {
+    spawnPortalSteamBurst(10);
+  }
+}
+
+dbgScrubber.addEventListener('input', (e) => enterScrubAt(parseFloat(e.target.value), true));
+dbgPlayPause.addEventListener('click', () => {
+  if (robotState !== 'EPIC_LAUNCH') { startEpicCinemaLaunch(); return; }
+  launchPaused = !launchPaused;
+  dbgPlayPause.textContent = launchPaused ? '▶ Play' : '⏸ Pause';
+  dbgPlayPause.classList.toggle('active', !launchPaused);
+  if (launchPaused) {
+    stopCinemaAudioImmediate();
+  } else {
+    if (launchClock >= LAUNCH_DURATION - 0.05) launchClock = 0.0;
+    lastAudioT = launchClock - 0.001;
+    if (storyTime(launchClock) < 17.0) startCinemaAudioBed(); else startMusicAt(launchClock);
+  }
+});
+document.getElementById('dbgStepBack10').addEventListener('click', () => enterScrubAt(launchClock - 0.50, true));
+document.getElementById('dbgStepFwd10').addEventListener('click',  () => enterScrubAt(launchClock + 0.50, true));
+document.getElementById('dbgStepBack1').addEventListener('click',  () => enterScrubAt(launchClock - (1 / 30), true));
+document.getElementById('dbgStepFwd1').addEventListener('click',   () => enterScrubAt(launchClock + (1 / 30), true));
+document.getElementById('dbgReset').addEventListener('click',      () => enterScrubAt(0.0, true));
+
+dbgShotPills.forEach((pill) => {
+  pill.addEventListener('click', () => enterScrubAt(parseFloat(pill.dataset.jump), true));
+});
+dbgFreeCamBtn.addEventListener('click', () => {
+  debugFreeCam = !debugFreeCam;
+  dbgFreeCamBtn.classList.toggle('active', debugFreeCam);
+  dbgFreeCamBtn.textContent = debugFreeCam ? '🔓 Free inspect cam' : '🔒 Director cam';
+});
+
+const blackOverlay  = document.getElementById('blackOverlay');
+const cinemaBanner  = document.getElementById('cinemaBanner');
+const btnSkipCinema = document.getElementById('btnSkipCinema');
+const btnRearDoors  = document.getElementById('btnRearDoors');
+const btnBinHatch    = document.getElementById('btnBinHatch');
+const btnBinLift     = document.getElementById('btnBinLift');
+const btnAddTrash    = document.getElementById('btnAddTrash');
+const btnRobotDeploy = document.getElementById('btnRobotDeploy');
+const btnSound       = document.getElementById('btnSound');
+
+let statusMode = 'Robot on standby in the shaft below the console · click to launch the cinematic deploy';
+function setStatus(txt) { statusMode = txt; document.getElementById('statusText').textContent = txt; }
+function showBanner(text, mode) {
+  if (robotState === 'EPIC_LAUNCH' && mode === 'storm') { cinemaBanner.className = ''; return; } // film text lives in #bootLog
+  cinemaBanner.textContent = text; cinemaBanner.className = 'show ' + mode;
+}
+function hideBanner() { cinemaBanner.className = ''; }
+
+// ---------------------------------------------------------------------------
+// Bottom-left terminal boot log. Lines type out one by one; everything is a pure
+// function of the timeline so scrubbing shows exactly what playback shows.
+// ---------------------------------------------------------------------------
+const bootLog = document.getElementById('bootLog');
+const BOOT_T0 = BREATH_START;                 // log clock starts with S2
+const BOOT_CPS = 70;                          // typing speed (characters / second)
+const BOOT_MAX_LINES = 9;
+const SYNC_DONE_REAL = realTime(8.4) - 0.65;  // neural sync hits 100% during the final tremor
+const rtB = (st) => realTime(st);
+const bar = (u, n = 12) => { const k = Math.round(Math.min(1, Math.max(0, u)) * n); return '█'.repeat(k) + '·'.repeat(n - k); };
+const liftAt = (lt) => Math.min(1, Math.max(0, (lt - 8.6) / (LOCK_T - 8.6)));
+// [real time, text | (ctx)=>text, class, liveUntil(real)]
+const BOOT_LINES = [
+  [2.20, '$ ./atlandis --boot mk4 --bay 02', 'hi'],
+  [2.55, 'ATLANDIS kernel 4.2.0-mk4 (horseshoe) #1 SMP'],
+  [2.95, 'chassis.map   2400t ................ ok', 'ok'],
+  [BREATH_START + BREATH_PERIOD * 0.5, 'wake_pulse[01]  rx ........... ack'],
+  [BREATH_START + BREATH_PERIOD * 0.5 + 0.45, 'neural_bus    handshake   sync=12.0%'],
+  [BREATH_START + BREATH_PERIOD * 1.5 + BREATH_GAP, 'wake_pulse[02]  rx ........... ack'],
+  [BREATH_START + BREATH_PERIOD * 1.5 + BREATH_GAP + 0.45, 'neural_bus    re-link     sync=31.0%'],
+  [rtB(4.75), 'bay02.flood   ON', 'hi'],
+  [rtB(4.75) + 0.35, 'optics        calibrate .......... ok', 'ok'],
+  [rtB(6.15), 'coolant.vent  pressure release ... ok', 'ok'],
+  [rtB(6.75), 'reactor.core  IGNITION', 'hi'],
+  [rtB(6.75) + 0.30, 'core.output   ' + bar(1) + ' 100%'],
+  [rtB(7.40), 'servo.j1      locked', 'ok'],
+  [rtB(7.70), 'servo.j2      locked', 'ok'],
+  [rtB(8.00), 'servo.j3      locked', 'ok'],
+  [SYNC_DONE_REAL - 1.2, (c) => 'neural_sync   ' + bar(c.sync / 100) + ' ' + c.sync.toFixed(1) + '%', '', SYNC_DONE_REAL],
+  [SYNC_DONE_REAL + 0.05, '>> NEURAL SYNC 100%  STABLE', 'hi big'],
+  [SYNC_DONE_REAL + 0.55, 'launch.seq    ARMED', 'warn'],
+  [rtB(8.40), 'hydraulic.lift engage', ''],
+  [rtB(8.40) + 0.35, (c) => 'lift          ' + bar(c.lift) + ' ' + c.depth.toFixed(2).padStart(5) + ' m  ' + c.hyd.toFixed(1) + ' MPa', '', rtB(LOCK_T)],
+  [rtB(S3B_START + 0.25), 'rear_gate     unseal', 'warn'],
+  [rtB(S3B_START + 0.45), (c) => 'rear_gate     ' + bar(c.gate) + ' ' + String(Math.round(c.gate * 100)).padStart(3) + '%', '', rtB(LOCK_T)],
+  [rtB(LOCK_T), '>> PLATFORM LOCKED', 'warn big'],
+  [rtB(ROLL_START), 'deploy        roll-out', 'hi'],
+  [rtB(ROLL_START) + 2.2, 'MARK-IV HORSESHOE // ONLINE', 'ok big'],
+];
+// neural sync curve: [real time, value, ramp seconds]
+const SYNC_STEPS = [
+  [BREATH_START + BREATH_PERIOD * 0.5, 12, 0.9],
+  [BREATH_START + BREATH_PERIOD * 1.5 + BREATH_GAP, 31, 0.9],
+  [rtB(4.75), 47, 0.6], [rtB(6.15), 63, 0.6], [rtB(6.75), 82, 0.5],
+  [rtB(7.15), 88, 0.3], [rtB(7.45), 93, 0.3], [rtB(7.75), 97, 0.3],
+  [SYNC_DONE_REAL - 1.2, 100, 1.2],
+];
+function syncAt(rc) {
+  let v = 0;
+  for (const [t, val, ramp] of SYNC_STEPS) { if (rc < t) break; v = v + (val - v) * Math.min(1, (rc - t) / ramp); }
+  return v;
+}
+const escHtml = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+let bootLastHtml = '';
+
+// ---------------------------------------------------------------------------
+// Female PA announcer: two pre-recorded clips (assets/vo_bundle.js, base64 so the
+// page also works from file://), played through an underground-bay echo chain:
+//   dry + convolution reverb (synthetic 2.6s silo impulse) + slapback delay echoes.
+// Lines fire only while playing (never while scrubbing) and stop on pause/scrub.
+// ---------------------------------------------------------------------------
+const VOICE_LINES = [
+  [BREATH_START + 0.30,      'warning'],   // "Warning. Unit Mark Four. Wake sequence initiated." (S2, 2.5s)
+  [BREATH_START + 5.10,      'warning'],   // repeated once in S2 (7.3s), after the first one's echo dies down
+  [realTime(8.4),            'evacuate'],  // "This is not a drill..." — exactly as S3 begins (14.65s)
+];
+const voBuffers = {};
+let voDecodeStarted = false;
+let voChain = null;
+let voActive = [];
+function decodeVoiceClips(ctx) {
+  if (voDecodeStarted || !window.ATLANDIS_VO) return;
+  voDecodeStarted = true;
+  Object.entries(window.ATLANDIS_VO).forEach(([key, b64]) => {
+    try {
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let n = 0; n < bin.length; n++) bytes[n] = bin.charCodeAt(n);
+      ctx.decodeAudioData(bytes.buffer).then((buf) => { voBuffers[key] = buf; }).catch(() => {});
+    } catch {}
+  });
+}
+function makeSiloImpulse(ctx, seconds = 2.6, decay = 2.8) {
+  const len = Math.floor(ctx.sampleRate * seconds);
+  const ir = ctx.createBuffer(2, len, ctx.sampleRate);
+  for (let ch = 0; ch < 2; ch++) {
+    const d = ir.getChannelData(ch);
+    for (let n = 0; n < len; n++) {
+      const t = n / len;
+      // early reflections cluster + smooth exponential tail
+      const early = n < ctx.sampleRate * 0.08 && Math.random() < 0.02 ? (Math.random() * 2 - 1) * 0.9 : 0;
+      d[n] = early + (Math.random() * 2 - 1) * Math.pow(1 - t, decay) * 0.55;
+    }
+  }
+  return ir;
+}
+function getVoChain(ctx) {
+  if (voChain && voChain.ctx === ctx) return voChain;
+  const input = ctx.createGain();
+  // light PA band-limit so it sounds like it comes over speakers
+  const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 160;
+  const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 7200;
+  input.connect(hp).connect(lp);
+  const out = ctx.createGain(); out.gain.value = 1.0; out.connect(ctx.destination);
+  const dry = ctx.createGain(); dry.gain.value = 0.82; lp.connect(dry).connect(out);
+  // reverb
+  const conv = ctx.createConvolver(); conv.buffer = makeSiloImpulse(ctx);
+  const wet = ctx.createGain(); wet.gain.value = 0.42; lp.connect(conv).connect(wet).connect(out);
+  // slapback echo off the silo walls
+  const delay = ctx.createDelay(1.0); delay.delayTime.value = 0.23;
+  const fb = ctx.createGain(); fb.gain.value = 0.34;
+  const echoTone = ctx.createBiquadFilter(); echoTone.type = 'lowpass'; echoTone.frequency.value = 2600;
+  const echo = ctx.createGain(); echo.gain.value = 0.36;
+  lp.connect(delay); delay.connect(echoTone); echoTone.connect(fb); fb.connect(delay); echoTone.connect(echo).connect(out);
+  voChain = { ctx, input };
+  return voChain;
+}
+function playVoiceClip(key) {
+  const ctx = ensureAudio();
+  if (!ctx) return;
+  decodeVoiceClips(ctx);
+  const buf = voBuffers[key];
+  if (!buf) return;
+  const src = ctx.createBufferSource();
+  src.buffer = buf;
+  src.connect(getVoChain(ctx).input);
+  src.start();
+  voActive.push(src);
+  src.onended = () => { voActive = voActive.filter((x) => x !== src); };
+}
+function stopVoiceClips() {
+  voActive.forEach((src) => { try { src.stop(); } catch {} });
+  voActive = [];
+}
+// decode early (first user gesture creates the AudioContext)
+window.addEventListener('pointerdown', () => { const c = ensureAudio(); if (c) decodeVoiceClips(c); }, { once: true });
+// ---------------------------------------------------------------------------
+// Recorded sound effects (assets/sfx_bundle.js). Each falls back to the old
+// synthesized sound if its clip is not decoded yet.
+// ---------------------------------------------------------------------------
+const SFX_GAIN = { floodlight: 0.9, steam: 0.75, core: 1.0, joint: 1.7, lift: 1.0, gate: 1.1, lock: 1.25, alarm: 0.45 };
+const SFX_WET  = { floodlight: 0.35, steam: 0.25, core: 0.30, joint: 0.25, lift: 0.20, gate: 0.25, lock: 0.45, alarm: 0.40 };
+const sfxBuffers = {};
+let sfxDecodeStarted = false;
+let sfxBus = null;
+let sfxActive = [];
+function decodeSfx(ctx) {
+  if (sfxDecodeStarted || !window.ATLANDIS_SFX) return;
+  sfxDecodeStarted = true;
+  Object.entries(window.ATLANDIS_SFX).forEach(([key, b64]) => {
+    try {
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let n = 0; n < bin.length; n++) bytes[n] = bin.charCodeAt(n);
+      ctx.decodeAudioData(bytes.buffer).then((buf) => { sfxBuffers[key] = buf; }).catch(() => {});
+    } catch {}
+  });
+}
+function getSfxBus(ctx) {
+  if (sfxBus && sfxBus.ctx === ctx) return sfxBus;
+  const out = ctx.createGain(); out.gain.value = 1.0; out.connect(ctx.destination);
+  const conv = ctx.createConvolver(); conv.buffer = makeSiloImpulse(ctx, 2.2, 3.2);
+  const wetOut = ctx.createGain(); wetOut.gain.value = 1.0; conv.connect(wetOut).connect(out);
+  sfxBus = { ctx, out, conv };
+  return sfxBus;
+}
+function playSfx(key, fallback) {
+  const ctx = ensureAudio();
+  if (!ctx) return;
+  decodeSfx(ctx);
+  const buf = sfxBuffers[key];
+  if (!buf) { if (fallback) fallback(); return; }
+  const bus = getSfxBus(ctx);
+  const src = ctx.createBufferSource();
+  src.buffer = buf;
+  const g = ctx.createGain(); g.gain.value = SFX_GAIN[key] ?? 1.0;
+  src.connect(g);
+  g.connect(bus.out);
+  const wet = SFX_WET[key] ?? 0;
+  if (wet > 0) { const w = ctx.createGain(); w.gain.value = wet; g.connect(w).connect(bus.conv); }
+  src.start();
+  sfxActive.push(src);
+  src.onended = () => { sfxActive = sfxActive.filter((x) => x !== src); };
+}
+function stopSfx() {
+  sfxActive.forEach((src) => { try { src.stop(); } catch {} });
+  sfxActive = [];
+}
+// Air-raid siren on every red breath until S3 starts. The clip swells 0.3-1.6s and fades by ~3.0s, so it is
+// started 0.25s after each breath begins: siren peak sits on the red glow peak (+1.15s), and it dies out in the dark gap.
+const ALARM_LEAD = 0.25;
+const HEARTBEAT_TIMES = [];
+for (let t = BREATH_START; t < realTime(8.4) - 0.5; t += BREATH_PERIOD + BREATH_GAP) HEARTBEAT_TIMES.push(t + ALARM_LEAD);
+function updateRealTimeSfx(prevRc, rc, playingNow) {
+  if (!playingNow) return;
+  for (const t of HEARTBEAT_TIMES) if (prevRc < t && rc >= t) playSfx('alarm');
+}
+window.addEventListener('pointerdown', () => { const c = ensureAudio(); if (c) decodeSfx(c); }, { once: true });
+
+function updateAnnouncer(prevRc, rc, playingNow) {
+  if (audioCtx) decodeSfx(audioCtx);
+  updateRealTimeSfx(prevRc, rc, playingNow);
+  if (audioCtx) decodeVoiceClips(audioCtx); // no-op after the first call
+  if (!playingNow) return;
+  for (const [t, key] of VOICE_LINES) {
+    if (prevRc < t && rc >= t) playVoiceClip(key);
+  }
+}
+function updateMechHud(rc, lt, yCur, doorU) {
+  const on = rc >= BOOT_T0;
+  bootLog.classList.toggle('on', on);
+  if (!on) return;
+  const tLock = rc - rtB(LOCK_T);
+  const ctxAt = (r) => {
+    const ls = storyTime(r);
+    const lift = liftAt(ls);
+    let hyd = ls < 8.4 ? 2.4 : 2.4 + lift * 29.6;
+    if (r >= rtB(LOCK_T)) hyd = 34.0 + 7.6 * Math.exp(-(r - rtB(LOCK_T)) * 2.2);
+    const gate = Math.min(1, Math.max(0, (ls - (S3B_START + 0.25)) / (LOCK_T - S3B_START - 0.25)));
+    return { sync: syncAt(r), lift, depth: BASE_Y_DOWN + (BASE_Y_UP - BASE_Y_DOWN) * easeInOutQuad(lift), hyd, gate: gate * gate * (3 - 2 * gate) };
+  };
+  const shown = BOOT_LINES.filter((l) => rc >= l[0]).slice(-BOOT_MAX_LINES);
+  const html = shown.map((l, i) => {
+    const [t0, txt, cls = '', liveUntil] = l;
+    const ts = '[' + Math.max(0, t0 - BOOT_T0).toFixed(6).padStart(10) + '] ';
+    let body;
+    if (typeof txt === 'function') {
+      body = txt(ctxAt(Math.min(rc, liveUntil)));
+    } else {
+      const n = Math.floor((rc - t0) * BOOT_CPS);
+      body = txt.slice(0, Math.max(0, n));
+    }
+    const isLast = i === shown.length - 1;
+    const typing = typeof txt !== 'function' && body.length < txt.length;
+    const cursor = (isLast || typing) ? '<span class="cur"></span>' : '';
+    return '<div class="' + cls + '"><span class="ts">' + ts + '</span>' + escHtml(body) + cursor + '</div>';
+  }).join('');
+  if (html !== bootLastHtml) { bootLastHtml = html; bootLog.innerHTML = html; }
+}
+
+function setCameraFOV(fov) {
+  if (Math.abs(camera.fov - fov) > 0.05) {
+    camera.fov = fov;
+    camera.updateProjectionMatrix();
+  }
+}
+
+function setSpotlights(leftLevel, rightLevel, yRef) {
+  spotTarget.position.set(BASE_POS.x, yRef + 0.28, BASE_POS.z - 0.02);
+  spotLeft.spot.position.y  = yRef + 0.018;
+  spotRight.spot.position.y = yRef + 0.018;
+  spotLeft.beamMesh.position.copy(spotLeft.spot.position);
+  spotRight.beamMesh.position.copy(spotRight.spot.position);
+  spotLeft.bulb.position.copy(spotLeft.spot.position);
+  spotRight.bulb.position.copy(spotRight.spot.position);
+  spotLeft.beamMesh.lookAt(spotTarget.position);
+  spotRight.beamMesh.lookAt(spotTarget.position);
+
+  const l = Math.max(0, Number(leftLevel));
+  const r = Math.max(0, Number(rightLevel));
+  spotLeft.spot.intensity  = l * 18.0;
+  spotLeft.beamMat.opacity = l * 0.16;
+  spotLeft.bulb.visible    = l > 0.05;
+
+  spotRight.spot.intensity  = r * 18.0;
+  spotRight.beamMat.opacity = r * 0.16;
+  spotRight.bulb.visible    = r > 0.05;
+}
+
+btnSound.addEventListener('click', () => {
+  soundEnabled = !soundEnabled;
+  btnSound.textContent = soundEnabled ? '🔊 Sound on' : '🔇 Muted';
+  if (!soundEnabled) stopCinemaAudioImmediate();
+});
+
+function updateRearDoorsUI() {
+  btnRearDoors.classList.toggle('active', manualRearDoorsOpen);
+  btnRearDoors.textContent = manualRearDoorsOpen ? '🚪 Close rear arc doors' : '🚪 Open rear arc doors';
+}
+btnRearDoors.addEventListener('click', () => {
+  manualRearDoorsOpen = !manualRearDoorsOpen;
+  updateRearDoorsUI();
+  setStatus(manualRearDoorsOpen ? 'Rear arc doors open · launch bay below the console exposed' : 'Rear arc doors closed');
+});
+
+function updateBinUI() {
+  btnBinHatch.classList.toggle('active', binHatchOpen || binRaised);
+  btnBinLift.classList.toggle('active', binRaised);
+  btnBinHatch.textContent = (binHatchOpen || binRaised) ? 'Close bin slot' : 'Open bin slot';
+  btnBinLift.textContent  = binRaised ? '▼ Lower clear bin' : '▲ Raise clear bin';
+}
+btnBinHatch.addEventListener('click', () => {
+  if (binRaised) { binRaised = false; binHatchOpen = false; setStatus('Clear bin lowered, drop slot closed'); }
+  else { binHatchOpen = !binHatchOpen; setStatus(binHatchOpen ? 'Bin slot open · robot can drop trash' : 'Bin slot closed'); }
+  updateBinUI();
+});
+btnBinLift.addEventListener('click', () => {
+  binRaised = !binRaised; binHatchOpen = binRaised;
+  setStatus(binRaised ? `Clear bin raised · ${Math.round((trashTotal / 32) * 100)}% full` : 'Clear bin lowered underground');
+  updateBinUI();
+});
+btnAddTrash.addEventListener('click', () => {
+  if (!binHatchOpen && !binRaised) { binHatchOpen = true; updateBinUI(); }
+  addTrashItem(true); setStatus(`Beach trash added · ${trashTotal} items in the bin`);
+});
+
+function startEpicCinemaLaunch() {
+  robotState = 'EPIC_LAUNCH';
+  launchClock = 0.0;
+  launchPaused = false;
+  lastAudioT = -0.01;
+  patrolMode = false;
+  camLerpTarget = null;
+  document.getElementById('btnZ').classList.remove('active');
+  dbgPlayPause.textContent = '⏸ Pause';
+  dbgPlayPause.classList.add('active');
+  dbgScrubber.value = '0.00';
+
+  blackOverlay.classList.add('active');
+  document.body.classList.add('cinematic');
+  hideBanner();
+  setRobotLightsPower(0, 0, 0, 0, 0);
+  setSpotlights(false, false, BASE_Y_DOWN);
+  rearDoorAnim = 0.0;
+  baseLiftAnim = 0.0;
+  baseElevator.position.y = BASE_Y_DOWN;
+  placeCrabOnTurntable(BASE_Y_DOWN, 0, 0);
+
+  btnRobotDeploy.classList.add('active');
+  btnRobotDeploy.textContent = '▼ Recall crab to the bay below the console';
+  setStatus('🎬 Playing the V2 cinematic deep-shaft launch...');
+  startCinemaAudioBed();
+}
+
+function finishCinemaToDeployed() {
+  stopCinemaAudioImmediate(3.0); // let the score ring out instead of cutting
+  launchPaused = false;
+  dbgPlayPause.textContent = '▶ Play';
+  dbgPlayPause.classList.remove('active');
+  blackOverlay.classList.remove('active');
+  document.body.classList.remove('cinematic');
+  setSpotlights(false, false, BASE_Y_UP);
+  setRobotLightsPower(0.35, 0.55, 0.35, 0.35, 0.35);
+  stormLevel = 0.0;
+  flashLevel = 0.0;
+  shakeAmount = 0.0;
+  manualRearDoorsOpen = true;
+  updateRearDoorsUI();
+  rearDoorAnim = 1.0;
+  baseLiftAnim = 1.0;
+  baseElevator.position.y = BASE_Y_UP;
+  placeCrabOnTurntable(BASE_Y_UP, 0, CRAB_ROLLOUT_Z);
+  crabGroup.rotation.x = 0;
+  setCameraFOV(44);
+  camera.position.copy(camPresets.rear.pos);
+  controls.target.copy(camPresets.rear.target);
+  robotState = 'DEPLOYED';
+  setStatus('☀ Sunny skies · the 3.2 kg horseshoe crab has rolled out · drive with WASD');
+  if (GAME.pendingAfterFilm) beginGameSession();
+  setTimeout(() => { if (robotState === 'DEPLOYED') hideBanner(); }, 2200);
+}
+
+btnSkipCinema.addEventListener('click', () => {
+  if (robotState === 'EPIC_LAUNCH') {
+    finishCinemaToDeployed();
+  }
+});
+
+btnRobotDeploy.addEventListener('click', () => {
+  if (robotState === 'UNDERGROUND' || robotState === 'LOWERING' || robotState === 'RETURNING') {
+    startEpicCinemaLaunch();
+  } else if (robotState === 'DEPLOYED' || robotState === 'EPIC_LAUNCH') {
+    stopCinemaAudioImmediate();
+    blackOverlay.classList.remove('active');
+    document.body.classList.remove('cinematic');
+    hideBanner();
+    setSpotlights(false, false, BASE_Y_DOWN);
+    setRobotLightsPower(0, 0, 0, 0, 0);
+    setCameraFOV(44);
+    stormLevel = 0.0; flashLevel = 0.0;
+    manualRearDoorsOpen = true;
+    updateRearDoorsUI();
+    robotState = 'RETURNING';
+    returnStage = 0; returnPath = [];
+    patrolMode = false;
+    document.getElementById('btnZ').classList.remove('active');
+    btnRobotDeploy.classList.remove('active');
+    btnRobotDeploy.textContent = '🎬 Launch from below the console (cinematic)';
+    setStatus('Horseshoe crab returning through the rear doors to the bay...');
+  }
+});
+
+const camPresets = {
+  hero: { pos: new THREE.Vector3( 1.65, 1.55,  3.65), target: new THREE.Vector3(-0.45, 0.58,  0.0) },
+  rear: { pos: new THREE.Vector3(-1.85, 1.15, -3.15), target: new THREE.Vector3( 0.00, 0.42, -0.35) },
+  deck: { pos: new THREE.Vector3( 0.00, 1.85,  1.25), target: new THREE.Vector3( 0.00, 0.90,  0.05) },
+  bin:  { pos: new THREE.Vector3(-2.65, 1.15,  1.85), target: new THREE.Vector3(BIN_POS.x, 0.35, BIN_POS.z) },
+};
+let camLerpTarget = null;
+
+document.querySelectorAll('[data-cam]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    if (robotState === 'EPIC_LAUNCH') return;
+    document.querySelectorAll('[data-cam]').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    const p = camPresets[btn.dataset.cam];
+    if (p) camLerpTarget = { pos: p.pos.clone(), target: p.target.clone() };
+  });
+});
+
+const keys = { w: false, a: false, s: false, d: false };
+let tailScanTimer = 0, waveHopTimer = 0, patrolMode = false, patrolAngle = 0.0;
+let returnStage = 0; // index into returnPath (last point = inside the console bay)
+let returnPath = [];
+// Route home: detour around the console if the straight line would cut through it,
+// then line up outside the rear portal and drive straight back into the bay.
+function planReturnPath() {
+  const p = crabGroup.position, CLEAR = 1.05, SIDE = 1.45;
+  const portal = new THREE.Vector3(BASE_POS.x, 0, CRAB_ROLLOUT_Z);
+  const segDist = (ax, az, bx, bz) => { // distance from console centre to segment a-b
+    const vx = bx - ax, vz = bz - az, L = vx * vx + vz * vz || 1;
+    const u = Math.max(0, Math.min(1, ((CONSOLE_X - ax) * vx + (CONSOLE_Z - az) * vz) / L));
+    return Math.hypot(ax + vx * u - CONSOLE_X, az + vz * u - CONSOLE_Z);
+  };
+  const path = [];
+  if (segDist(p.x, p.z, portal.x, portal.z) < CLEAR) {
+    const s = p.x >= CONSOLE_X ? 1 : -1;
+    const sideZ = Math.max(CRAB_ROLLOUT_Z, Math.min(1.4, p.z));
+    path.push(new THREE.Vector3(CONSOLE_X + s * SIDE, 0, sideZ));
+    path.push(new THREE.Vector3(CONSOLE_X + s * SIDE, 0, CRAB_ROLLOUT_Z));
+  }
+  path.push(portal, new THREE.Vector3(CRAB_DOCK_POS.x, 0, CRAB_DOCK_POS.z));
+  return path;
+}
+// One-key home (H, the HOME tile, or the HOME tab in the robot view)
+function goHome() {
+  if (robotState !== 'DEPLOYED') { if (robotState === 'RETURNING' || robotState === 'LOWERING') scrToast('ALREADY RETURNING'); return; }
+  ['w', 'a', 's', 'd'].forEach((k) => { keys[k] = false; });
+  pressButtonVisual('Y');
+  btnRobotDeploy.click();          // existing recall: opens rear gate, state -> RETURNING
+  returnStage = 0; returnPath = planReturnPath();
+  camLerpTarget = { pos: camPresets.rear.pos.clone(), target: camPresets.rear.target.clone() };
+  if (GAME.active) SCR.mode = 'fpv';   // ride along on the robot camera until it docks
+  scrToast('RETURNING TO BASE', 3.0);
+  playSfx('lift');
+}
+const btnPressAnim = { X: 0, Y: 0, Z: 0 };
+function pressButtonVisual(k) { btnPressAnim[k] = 1.0; }
+
+function triggerX() { pressButtonVisual('X'); if (robotState !== 'DEPLOYED') return; tailScanTimer = 3.0; setStatus('X · Tail sweep scan'); }
+function triggerY() { pressButtonVisual('Y'); if (robotState !== 'DEPLOYED') return; waveHopTimer = 1.6; setStatus('Y · Horseshoe crab nods'); }
+function triggerZ() {
+  pressButtonVisual('Z'); if (robotState !== 'DEPLOYED') return;
+  patrolMode = !patrolMode;
+  document.getElementById('btnZ').classList.toggle('active', patrolMode);
+  setStatus(patrolMode ? 'Z · Auto beach patrol' : '☀ Sunny skies · WASD to drive / X Y Z actions');
+}
+document.getElementById('btnX').addEventListener('click', triggerX);
+document.getElementById('btnY').addEventListener('click', triggerY);
+document.getElementById('btnZ').addEventListener('click', triggerZ);
+
+window.addEventListener('keydown', (e) => {
+  if (resultOpen) { // result screen owns the keyboard
+    if (e.key === 'Escape') closeResult(false);
+    else if (e.key === 'Enter' && resultActions.classList.contains('show')) closeResult(true);
+    e.preventDefault(); return;
+  }
+  if (scrHandleKey(e, true)) { e.preventDefault(); return; }
+  if (e.code === 'Space' && debugTimeline.classList.contains('open')) {
+    e.preventDefault(); dbgPlayPause.click(); return;
+  }
+  if (e.key === 'ArrowLeft' && debugTimeline.classList.contains('open') && robotState === 'EPIC_LAUNCH') {
+    e.preventDefault(); enterScrubAt(launchClock - (e.shiftKey ? 0.5 : 1 / 30), true); return;
+  }
+  if (e.key === 'ArrowRight' && debugTimeline.classList.contains('open') && robotState === 'EPIC_LAUNCH') {
+    e.preventDefault(); enterScrubAt(launchClock + (e.shiftKey ? 0.5 : 1 / 30), true); return;
+  }
+  const k = e.key.toLowerCase();
+  if (k in keys) keys[k] = true;
+  if (k === 'x') triggerX(); if (k === 'y') triggerY(); if (k === 'z') triggerZ();
+});
+window.addEventListener('keyup', (e) => { scrHandleKey(e, false); const k = e.key.toLowerCase(); if (k in keys) keys[k] = false; });
+
+// click / tap on the 3D console screen
+const scrRay = new THREE.Raycaster();
+const scrNdc = new THREE.Vector2();
+let scrDown = null;
+function scrHit(ev) {
+  if (!screenMesh) return null;
+  const r = renderer.domElement.getBoundingClientRect();
+  scrNdc.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
+  scrRay.setFromCamera(scrNdc, camera);
+  const hit = scrRay.intersectObject(screenMesh, false)[0];
+  if (!hit || !hit.uv) return null;
+  return { x: hit.uv.x * SCR_W, y: hit.uv.y * SCR_H };
+}
+renderer.domElement.addEventListener('pointerdown', (ev) => { scrDown = { x: ev.clientX, y: ev.clientY }; });
+renderer.domElement.addEventListener('pointerup', (ev) => {
+  if (!scrDown) return;
+  const moved = Math.hypot(ev.clientX - scrDown.x, ev.clientY - scrDown.y);
+  scrDown = null;
+  if (moved > 6 || resultOpen) return;
+  const h = scrHit(ev);
+  if (h) scrPointer(h.x, h.y);
+});
+
+function triggerLightningBolt(boltIdx, intensity = 1.0) {
+  flashLevel = Math.min(1.0, 0.95 * intensity);
+  shakeAmount = Math.max(shakeAmount, 0.025 * intensity);
+  const b = lightningBolts[boltIdx % lightningBolts.length];
+  regenerateBolt(b);
+  b.mat.opacity = 1.0;
+  playThunderBoom(intensity);
+}
+
+// ---------------------------------------------------------------------------
+// 11. Main Cinema & Simulation Loop
+// ---------------------------------------------------------------------------
+const clock = new THREE.Clock();
+let screenFrame = 0;
+
+function moveTowards(cur, target, maxDelta) {
+  if (Math.abs(target - cur) <= maxDelta) return target;
+  return cur + Math.sign(target - cur) * maxDelta;
+}
+function easeInOutQuad(x) { return x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2; }
+function smoothstep01(x) { const c = Math.max(0, Math.min(1, x)); return c * c * (3 - 2 * c); }
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const t = clock.getElapsedTime();
+  skyUniforms.uTime.value = t;
+
+  let isStormPhase = false;
+  let undergroundDarkness = 0.0;
+  let shaftRingY = BASE_Y_DOWN, shaftRingMode = 'off';
+
+  if (robotState === 'EPIC_LAUNCH') {
+    const playingNow = !launchPaused;
+    const prevT = launchClock;
+    if (playingNow) {
+      launchClock = Math.min(LAUNCH_DURATION, launchClock + dt);
+    }
+    const lt = storyTime(launchClock);
+    const prevStory = storyTime(prevT);
+    const crossed = (mark) => playingNow && prevStory < mark && lt >= mark;
+
+    const boltTimes = [
+      { t: 10.20, idx: 0, amp: 1.00 },
+      { t: 13.40, idx: 1, amp: 1.05 },
+      { t: 16.40, idx: 0, amp: 1.15 },
+    ];
+    let detFlash = 0.0;
+    boltTimes.forEach((bt) => {
+      if (crossed(bt.t)) triggerLightningBolt(bt.idx, bt.amp);
+      const dtBolt = lt - bt.t;
+      if (dtBolt >= 0 && dtBolt < 0.35) {
+        detFlash = Math.max(detFlash, (1 - dtBolt / 0.35) * bt.amp);
+        if (!playingNow) lightningBolts[bt.idx].mat.opacity = 1 - dtBolt / 0.35;
+      }
+    });
+    if (!playingNow) flashLevel = detFlash;
+
+    dbgScrubber.value = launchClock.toFixed(2);
+    const frameNum = Math.round(launchClock * 30);
+    let shotNum = 1, shotLabel = 'S1 Black open';
+
+    // Lift curve: 8.6s -> LOCK_T (helical 360° ascent, arriving in the console bay exactly as the doors finish opening)
+    const liftU = Math.min(1.0, Math.max(0.0, (lt - 8.6) / (LOCK_T - 8.6)));
+    const easedLift = easeInOutQuad(liftU);
+    const yCur = THREE.MathUtils.lerp(BASE_Y_DOWN, BASE_Y_UP, easedLift);
+    const spinRad = easedLift * Math.PI * 2.0;
+
+    // Rollout curve (S6): slow heavy creep, eased in hard (mass) and settling out
+    const rollRaw = Math.min(1, Math.max(0, (lt - ROLL_START) / ROLL_LEN));
+    const rollU = rollRaw; // linear: constant crawl speed
+    const zRollout = rollU * CRAB_ROLLOUT_Z;
+    // tread "footfalls": small vertical bob while moving -> weight
+    const rollMoving = rollRaw > 0 && rollRaw < 1;
+    const treadBob = rollMoving ? -Math.abs(Math.sin(rollU * Math.PI * 9)) * 0.0045 : 0;
+
+    // -----------------------------------------------------------------------
+    // SHOT 1 (0.0s - 2.2s): PITCH-BLACK COLD OPEN
+    // -----------------------------------------------------------------------
+    if (lt < 2.2) {
+      shotNum = 1; shotLabel = 'S1 Black open';
+      isStormPhase = true;
+      stormLevel = 1.0;
+      undergroundDarkness = 1.0;
+      rearDoorAnim = 0.0;
+      baseLiftAnim = 0.0;
+      baseElevator.position.y = BASE_Y_DOWN;
+      placeCrabOnTurntable(BASE_Y_DOWN, 0, 0);
+      setSpotlights(false, false, BASE_Y_DOWN);
+      setRobotLightsPower(0, 0, 0, 0, 0);
+      document.body.classList.add('cinematic');
+      blackOverlay.classList.add('active');
+      hideBanner();
+      if (crossed(0.6)) playThunderBoom(0.65);
+
+    // -----------------------------------------------------------------------
+    // SHOT 2 (2.2s - 8.4s): RED-BREATHING SUSPENSE -> FLOOR UPLIGHTS -> STEAM -> CORE
+    // -----------------------------------------------------------------------
+    } else if (lt < 8.4) {
+      shotNum = 2; shotLabel = 'S2 Red breath + spots';
+      isStormPhase = true;
+      stormLevel = 1.0;
+      undergroundDarkness = 1.0;
+      rearDoorAnim = 0.0;
+      baseLiftAnim = 0.0;
+      document.body.classList.add('cinematic');
+      blackOverlay.classList.remove('active');
+
+      const rc = launchClock;
+      const tremorStart = realTime(8.4) - TREMOR_LEN;
+      const preTremor = rc >= tremorStart ? Math.min(1, (rc - tremorStart) / TREMOR_LEN) * 0.0045 : 0.0;
+      const u = Math.min(1, Math.max(0, (rc - BREATH_START) / (tremorStart - BREATH_START)));
+      const uE = u * u * (3 - 2 * u);
+      if (!debugFreeCam) {
+        const p = S2_CAM_PATH.getPoint(uE);
+        const tg = S2_TGT_PATH.getPoint(uE);
+        setCameraFOV(THREE.MathUtils.lerp(58, 64, uE));
+        camera.position.set(
+          BASE_POS.x + p.x + Math.sin(rc * 47) * preTremor,
+          BASE_Y_DOWN + p.y + Math.cos(rc * 53) * preTremor,
+          BASE_POS.z + p.z
+        );
+        controls.target.set(BASE_POS.x + tg.x, BASE_Y_DOWN + tg.y, BASE_POS.z + tg.z);
+      }
+
+      const lampIgnite = (dtOn) => {
+        if (dtOn < 0) return 0;
+        if (dtOn < 0.06) return 0.9;
+        if (dtOn < 0.12) return 0.18;
+        if (dtOn < 0.18) return 1.15;
+        if (dtOn < 0.24) return 0.45;
+        return Math.min(1.0, 0.55 + (dtOn - 0.24) * 1.8);
+      };
+
+      const leftLv  = lampIgnite(lt - 4.75);
+      const rightLv = lampIgnite(lt - 5.55);
+      setSpotlights(leftLv, rightLv, BASE_Y_DOWN);
+      if (crossed(4.75)) playSfx('floodlight', playBreakerClunk);
+      if (crossed(5.55)) playSfx('floodlight', playBreakerClunk);
+
+      if (lt >= 6.15) {
+        showBanner('High-pressure coolant venting · main core igniting', 'storm');
+        if (crossed(6.15)) { playSfx('steam', () => playSteamHiss(2.2, 0.42)); spawnBilateralSiloSteam(BASE_Y_DOWN, 12); }
+        if (playingNow) {
+          steamTimer -= dt;
+          if (steamTimer <= 0) { steamTimer = 0.22; spawnBilateralSiloSteam(BASE_Y_DOWN, 5); }
+        }
+      } else if (lt >= 4.75) {
+        showBanner('ATLANDIS V2 underground hangar · floor uplights active', 'storm');
+      } else {
+        hideBanner();
+      }
+
+      const pCore = Math.min(1.3, Math.max(0, (lt - 6.75) / 0.40));
+      const pJ1   = Math.min(1, Math.max(0, (lt - 7.15) / 0.25));
+      const pJ2   = Math.min(1, Math.max(0, (lt - 7.45) / 0.25));
+      const pJ3   = Math.min(1, Math.max(0, (lt - 7.75) / 0.25));
+      setRobotLightsPower(pCore, 0, pJ1, pJ2, pJ3);
+      if (crossed(6.75)) playSfx('core', () => playPowerUpNote(220));
+      if (crossed(7.15)) playSfx('joint', () => playPowerUpNote(330));
+      if (crossed(7.45)) playSfx('joint', () => playPowerUpNote(385));
+      if (crossed(7.75)) playSfx('joint', () => playPowerUpNote(440));
+
+      baseElevator.position.y = BASE_Y_DOWN;
+      placeCrabOnTurntable(BASE_Y_DOWN, 0, 0);
+
+    // -----------------------------------------------------------------------
+    // SHOT 3 (8.4s - S3_END): SILO ASCENT -> CUT OUTSIDE TO CURVED REAR DOORS SLIDING OPEN!
+    // -----------------------------------------------------------------------
+    } else if (lt < S3_END) {
+      shotNum = lt < S3B_START ? 3 : 4;
+      shotLabel = lt < S3B_START ? 'S3 Shaft top-down' : 'S4 Arc doors open';
+      if (lt < S3B_START) shakeAmount = 0.0; // S3 stays rock-steady
+      if (crossed(LOCK_T)) {
+        // Doors hit fully open at the same instant the platform slams home: LOCK!
+        playSfx('lock', () => { playGiantLockImpact(); playSteamHiss(1.4, 0.42); });
+        spawnPortalSteamBurst(26);
+        shakeAmount = 0.055;
+      }
+      isStormPhase = true;
+      stormLevel = 1.0;
+      document.body.classList.add('cinematic');
+      blackOverlay.classList.remove('active');
+
+      // Curved rear doors start sliding smoothly open at lt = 11.8s -> 14.8s
+      rearDoorAnim = smoothstep01((lt - (S3B_START + 0.25)) / (LOCK_T - S3B_START - 0.25)); // slow; fully open at LOCK_T
+      undergroundDarkness = lt < 12.0 ? 0.65 : Math.max(0.0, 0.40 * (1.0 - rearDoorAnim));
+      setRobotLightsPower(1, 0, 1, 1, 1);
+
+      if (crossed(8.42)) playSfx('lift', () => { playBreakerClunk(); playSteamHiss(1.8, 0.35); });
+      if (crossed(S3B_START + 0.27)) { playSfx('gate', () => { playBreakerClunk(); playSteamHiss(2.6, 0.38); }); spawnPortalSteamBurst(16); }
+      showBanner(lt < 12.0 ? '⚠ Hydraulic locks released · shaft spiral lift engaged ⚠'
+        : lt < LOCK_T ? '⚠ Armoured arc doors opening below the console · prepare to deploy ⚠'
+        : '⚡ Hydraulic platform in the launch bay · locked in place ⚡', 'storm');
+
+      baseLiftAnim = easedLift;
+      baseElevator.position.y = yCur;
+      placeCrabOnTurntable(yCur, spinRad, 0);
+      setSpotlights(0, 0, yCur);
+
+      if (playingNow) {
+        steamTimer -= dt;
+        if (steamTimer <= 0) {
+          steamTimer = 0.26;
+          if (lt < 12.0) spawnBilateralSiloSteam(yCur, 4);
+          else spawnPortalSteamBurst(6);
+        }
+      }
+
+      if (!debugFreeCam) {
+        if (lt < S3B_START) {
+          // S3 (8.4s..12.0s): LOCKED-OFF camera at the top of the shaft, looking straight down at the
+          // robot spinning up toward the lens. No movement at all.
+          setCameraFOV(52);
+          camera.position.set(BASE_POS.x, -0.22, BASE_POS.z - 0.012); // tiny z offset keeps lookAt stable
+          controls.target.set(BASE_POS.x, BASE_Y_DOWN, BASE_POS.z);
+        } else {
+          // S4: dead-centre, square-on to the curved rear doors (rear = -Z, door face r=0.72,
+          // height 0.01..0.55). Low lens, very slow push-in while the doors part.
+          const bU = smoothstep01((lt - S3B_START) / (S3_END - S3B_START));
+          setCameraFOV(46);
+          camera.position.set(BASE_POS.x, 0.20, THREE.MathUtils.lerp(-2.35, -1.70, bU));
+          controls.target.set(BASE_POS.x, 0.29, BASE_POS.z - 0.72);
+        }
+      }
+
+    // -----------------------------------------------------------------------
+    // SHOT 5 (S3_END - S5_END): LOCKED. Robot stays put in the bay; same square-on framing as S4.
+    // -----------------------------------------------------------------------
+    } else if (lt < S5_END) {
+      shotNum = 5; shotLabel = 'S5 Bay lock';
+      isStormPhase = true;
+      stormLevel = 1.0;
+      undergroundDarkness = 0.0;
+      rearDoorAnim = 1.0;
+      document.body.classList.add('cinematic');
+      blackOverlay.classList.remove('active');
+      setSpotlights(0, 0, BASE_Y_UP);
+      setRobotLightsPower(1, 0, 1, 1, 1);
+      baseLiftAnim = easedLift;
+      baseElevator.position.y = yCur;
+      placeCrabOnTurntable(yCur, spinRad, 0);
+      if (playingNow) {
+        steamTimer -= dt;
+        if (steamTimer <= 0) { steamTimer = 0.30; spawnPortalSteamBurst(5); }
+      }
+      if (!debugFreeCam) {
+        setCameraFOV(46);
+        camera.position.set(BASE_POS.x, 0.20, -1.70);
+        controls.target.set(BASE_POS.x, 0.29, BASE_POS.z - 0.72);
+      }
+
+    // -----------------------------------------------------------------------
+    // SHOT 6 (S5_END - end): LOW SIDE-ON, the robot slowly and heavily rolls out of the rear portal
+    // (robot exits along -Z, which reads right-to-left from this side).
+    // -----------------------------------------------------------------------
+    } else {
+      shotNum = 6; shotLabel = 'S6 Side roll-out';
+      isStormPhase = true;
+      stormLevel = 1.0;
+      undergroundDarkness = 0.0;
+      rearDoorAnim = 1.0;
+      document.body.classList.add('cinematic');
+      blackOverlay.classList.remove('active');
+      setSpotlights(0, 0, BASE_Y_UP);
+      setRobotLightsPower(1, 0, 1, 1, 1);
+      baseLiftAnim = 1.0;
+      baseElevator.position.y = BASE_Y_UP;
+      placeCrabOnTurntable(BASE_Y_UP + treadBob, 0, zRollout);
+      if (crossed(ROLL_START)) playSfx('lift', () => playSteamHiss(2.0, 0.3));
+      if (playingNow && rollRaw > 0 && rollRaw < 0.7) {
+        steamTimer -= dt;
+        if (steamTimer <= 0) { steamTimer = 0.26; spawnPortalSteamBurst(5); }
+      }
+      if (!debugFreeCam) {
+        // low, beside the portal, LOCKED framing (does not follow the robot): it crawls through the frame
+        setCameraFOV(42);
+        camera.position.set(-1.22, 0.14, -0.98);
+        controls.target.set(BASE_POS.x - 0.05, 0.17, -1.12);
+      }
+      if (playingNow && launchClock >= LAUNCH_DURATION) {
+        finishCinemaToDeployed();
+      }
+    }
+
+    {
+      crabGroup.rotation.x = 0;
+      if (crabTailPivots.j1) crabTailPivots.j1.rotation.y = 0;
+      if (crabTailPivots.j2) crabTailPivots.j2.rotation.y = 0;
+      if (crabTailPivots.j3) crabTailPivots.j3.rotation.y = 0;
+    }
+
+    // Handheld-operator feel for S4-S5 (S3 stays locked off): slow layered drift (breathing/weight shift) + fine jitter.
+    // Pure function of time, so scrubbing shows the same framing as playback.
+    if (!debugFreeCam && shotNum >= 4 && shotNum <= 6) {
+      const ht = launchClock;
+      const hh = (a, b, c, d) => Math.sin(ht * a + d) * 0.6 + Math.sin(ht * b + d * 1.7) * 0.3 + Math.sin(ht * c + d * 2.3) * 0.1;
+      const amp = 0.007;    // metres
+      const aim = 0.011;    // target wobble -> small pan/tilt
+      camera.position.x += hh(0.83, 2.11, 7.3, 0.4) * amp;
+      camera.position.y += hh(1.07, 2.63, 8.9, 1.9) * amp * 0.8;
+      camera.position.z += hh(0.61, 1.79, 6.7, 3.1) * amp;
+      controls.target.x += hh(0.71, 1.93, 9.7, 2.6) * aim;
+      controls.target.y += hh(0.97, 2.37, 8.1, 4.4) * aim * 0.8;
+    }
+    updateMechHud(launchClock, lt, yCur, rearDoorAnim);
+    updateAnnouncer(prevT, launchClock, playingNow);
+    dbgReadout.textContent = `${launchClock.toFixed(2).padStart(5, '0')}s / ${LAUNCH_DURATION.toFixed(2)}s · F${String(frameNum).padStart(3, '0')} · ${shotLabel} · Y=${yCur.toFixed(2)}m`;
+    dbgShotPills.forEach((p) => p.classList.toggle('current', Number(p.dataset.shot) === shotNum));
+    if (shotNum === 3 || shotNum === 4) { shaftRingMode = 'progressive'; shaftRingY = yCur; }
+    else if (shotNum === 5 || shotNum === 6) { shaftRingMode = 'all'; shaftRingY = yCur; }
+
+  } else {
+    stormLevel = Math.max(0.0, stormLevel - dt * 5.0);
+  }
+
+  // --- Dynamic Weather & Lighting ---
+  flashLevel = Math.max(0.0, flashLevel - dt * 4.5);
+  lightningBolts.forEach((b) => { if (b.mat.opacity > 0) b.mat.opacity = Math.max(0, b.mat.opacity - dt * 5.2); });
+
+  skyUniforms.uStorm.value = stormLevel;
+  skyUniforms.uFlash.value = flashLevel;
+
+  scene.background.lerpColors(sunnyBgColor, stormBgColor, stormLevel);
+  scene.fog.color.lerpColors(sunnyFogColor, stormFogColor, stormLevel);
+  scene.fog.near = THREE.MathUtils.lerp(28, 7, stormLevel);
+  scene.fog.far  = THREE.MathUtils.lerp(100, 42, stormLevel);
+
+  setShaftRings(shaftRingY, shaftRingMode);
+  if (robotState !== 'EPIC_LAUNCH') bootLog.classList.remove('on');
+
+  const darkMult = 1.0 - undergroundDarkness * 0.96;
+  hemiLight.intensity = (THREE.MathUtils.lerp(1.15, 0.24, stormLevel) + flashLevel * 1.4) * darkMult;
+  sunLight.intensity  = THREE.MathUtils.lerp(2.35, 0.16, stormLevel) * darkMult;
+  lightningLight.intensity = flashLevel * 6.0 * darkMult;
+  bayChamberLight.intensity = (isStormPhase ? 2.0 : 1.1) * (1.0 - undergroundDarkness * 0.85);
+  bayChamberLight.color.setHex(isStormPhase ? 0xff2a2a : 0x38bdf8);
+
+  if (isStormPhase) {
+    const breathElapsed = Math.max(0, ((robotState === 'EPIC_LAUNCH') ? launchClock : t) - 2.20);
+    const S5_REAL_START = realTime(S3_END);
+    const breathRealT = (robotState === 'EPIC_LAUNCH') ? launchClock : t;
+    let breath;
+    if (robotState !== 'EPIC_LAUNCH' || breathRealT < S5_REAL_START) {
+      const phase = breathElapsed % (BREATH_PERIOD + BREATH_GAP);
+      breath = phase < BREATH_PERIOD ? 0.5 - 0.5 * Math.cos(phase * (2 * Math.PI / BREATH_PERIOD)) : 0.0;
+    } else {
+      breath = 0.35;
+    }
+    const r = 0.03 + breath * 0.92;
+    const g = 0.002 + breath * 0.025;
+    const b = 0.004 + breath * 0.030;
+    centerSilo.idRingMat.color.setRGB(r, g, b);
+    dockRingMat.color.setRGB(r, g, b);
+    centerSilo.siloAccentMats.forEach((m) => m.color.setRGB(r, g, b));
+
+    const redY = baseElevator.position.y + 0.014;
+    const ringPower = breath * 2.4;
+    redRingLights.forEach((rl) => {
+      rl.pt.position.y = redY;
+      rl.pt.intensity = ringPower;
+    });
+  } else {
+    centerSilo.idRingMat.color.setHex(0x0284c7);
+    dockRingMat.color.setHex(0x0ea5e9);
+    centerSilo.siloAccentMats.forEach((m) => m.color.setHex(0x0ea5e9));
+    redRingLights.forEach((rl) => { rl.pt.intensity = 0.0; });
+  }
+
+  // Pouring slanted rain streaks
+  rainMat.opacity = stormLevel * (1.0 - undergroundDarkness * 0.9) * 0.65;
+  if (rainMat.opacity > 0.02) {
+    const rp = rainGeo.attributes.position;
+    for (let i = 0; i < RAIN_COUNT; i++) {
+      const d = rainDrops[i];
+      d.y -= d.speed * dt;
+      d.x += 5.8 * dt;
+      if (d.y < -2.5) { d.y = 8.5 + Math.random() * 2; d.x = (Math.random() - 0.5) * 16; }
+      if (d.x > 8.0) d.x -= 16;
+      const idx = i * 2;
+      rp.setXYZ(idx, d.x, d.y, d.z);
+      rp.setXYZ(idx + 1, d.x - 0.14, d.y + 0.42, d.z);
+    }
+    rp.needsUpdate = true;
+  }
+
+  // Heavy billowing steam clouds
+  for (let i = steamPuffs.length - 1; i >= 0; i--) {
+    const p = steamPuffs[i];
+    p.life += dt;
+    if (p.life >= p.maxLife) {
+      steamGroup.remove(p.sp); p.sp.material.dispose(); steamPuffs.splice(i, 1);
+      continue;
+    }
+    const u = p.life / p.maxLife;
+    p.sp.position.x += (p.vx + stormLevel * 0.45 * (1 - undergroundDarkness)) * dt;
+    p.sp.position.y += p.vy * dt * (1 - u * 0.45);
+    p.sp.position.z += p.vz * dt;
+    const sc = p.startScale * (1 + u * 2.6);
+    p.sp.scale.set(sc, sc, 1);
+    p.sp.material.opacity = (1 - u) * 0.62;
+  }
+
+  if (shakeAmount > 0.001) {
+    camera.position.x += (Math.random() - 0.5) * shakeAmount;
+    camera.position.y += (Math.random() - 0.5) * shakeAmount;
+    shakeAmount = Math.max(0, shakeAmount - dt * 0.11);
+  }
+
+  if (camLerpTarget && robotState !== 'EPIC_LAUNCH') {
+    camera.position.lerp(camLerpTarget.pos, 0.08);
+    controls.target.lerp(camLerpTarget.target, 0.08);
+    if (camera.position.distanceTo(camLerpTarget.pos) < 0.02) camLerpTarget = null;
+  }
+  if (robotState === 'EPIC_LAUNCH' && !debugFreeCam) {
+    camera.lookAt(controls.target);
+  } else {
+    controls.maxPolarAngle = debugFreeCam ? Math.PI * 0.88 : Math.PI * 0.495;
+    controls.update();
+  }
+
+  // Dynamic Ocean Waves
+  oceanMat.color.lerpColors(sunnyOceanColor, stormOceanColor, stormLevel);
+  const waveMult = 1.0 + stormLevel * 5.2, waveSpeed = 1.4 + stormLevel * 3.2;
+  const oPos = oceanGeo.attributes.position;
+  for (let i = 0; i < oPos.count; i++) {
+    oPos.setY(i, (Math.sin(oPos.getZ(i) * 0.25 + t * waveSpeed) * 0.08 + Math.cos(oPos.getX(i) * 0.12 + t * 0.8) * 0.04) * waveMult);
+  }
+  oPos.needsUpdate = true;
+  foamMesh.position.z = -13.0 + Math.sin(t * (1.3 + stormLevel * 2.5)) * (0.45 + stormLevel * 0.65);
+  foamMat.opacity = 0.48 + Math.sin(t * 1.3) * 0.18 + stormLevel * 0.25;
+
+  // --- Left Transparent Glass Trash Bin ---
+  const wantLeftHatchOpen = binRaised || binHatchOpen || binLiftAnim > 0.02;
+  binHatchAnim = moveTowards(binHatchAnim, wantLeftHatchOpen ? 1.0 : 0.0, dt * 2.0);
+  const binLiftTarget = (binRaised && binHatchAnim > 0.85) ? 1.0 : 0.0;
+  binLiftAnim = moveTowards(binLiftAnim, binLiftTarget, dt * 1.15);
+
+  const lSlide = binHatchAnim * (BIN_R + 0.08);
+  leftHatch.lidLeft.position.x = -lSlide; leftHatch.lidRight.position.x = lSlide;
+  const lSink = Math.min(1, binHatchAnim * 3.0) * 0.024;
+  leftHatch.lidLeft.position.y = 0.002 - lSink; leftHatch.lidRight.position.y = 0.002 - lSink;
+  leftHatch.lidLeft.visible = binHatchAnim < 0.99; leftHatch.lidRight.visible = binHatchAnim < 0.99;
+  binElevator.position.y = THREE.MathUtils.lerp(BIN_Y_DOWN, BIN_Y_UP, binLiftAnim);
+
+  for (let i = fallingTrash.length - 1; i >= 0; i--) {
+    const f = fallingTrash[i]; f.vy += dt * 4.5; f.mesh.position.y -= f.vy * dt;
+    if (f.mesh.position.y <= f.targetY) { f.mesh.position.y = f.targetY; fallingTrash.splice(i, 1); }
+  }
+
+  // --- Center Coaxial Robot Returning / Lowering / Underground ---
+  if (robotState === 'RETURNING') {
+    rearDoorAnim = moveTowards(rearDoorAnim, 1.0, dt * 1.4);
+    if (!returnPath.length) returnPath = planReturnPath();
+    const last = returnStage >= returnPath.length - 1;
+    const wp = returnPath[Math.min(returnStage, returnPath.length - 1)];
+    const dx = wp.x - crabGroup.position.x, dz = wp.z - crabGroup.position.z;
+    const dist = Math.hypot(dx, dz);
+    if (dist > 0.04) {
+      let diff = Math.atan2(dx, dz) - crabGroup.rotation.y;
+      while (diff > Math.PI) diff -= Math.PI * 2; while (diff < -Math.PI) diff += Math.PI * 2;
+      crabGroup.rotation.y += diff * Math.min(1, dt * 5.0);
+      // turn first, then drive (no sliding sideways); wait for the rear gate before entering the bay
+      if (Math.abs(diff) < 0.6 && (!last || rearDoorAnim > 0.85)) {
+        const sp = last ? 0.55 : 1.15;
+        crabGroup.position.x += (dx / dist) * Math.min(dist, dt * sp);
+        crabGroup.position.z += (dz / dist) * Math.min(dist, dt * sp);
+      }
+    } else if (!last) {
+      returnStage++;
+    } else {
+      crabGroup.position.x = CRAB_DOCK_POS.x; crabGroup.position.z = CRAB_DOCK_POS.z;
+      let diffH = CRAB_HOME_YAW - crabGroup.rotation.y;
+      while (diffH > Math.PI) diffH -= Math.PI * 2; while (diffH < -Math.PI) diffH += Math.PI * 2;
+      crabGroup.rotation.y += diffH * Math.min(1, dt * 6.0);
+      if (Math.abs(diffH) < 0.04) { crabGroup.rotation.y = CRAB_HOME_YAW; robotState = 'LOWERING'; }
+    }
+  } else if (robotState === 'LOWERING') {
+    baseLiftAnim = moveTowards(baseLiftAnim, 0.0, dt * 0.45);
+    const yCur = THREE.MathUtils.lerp(BASE_Y_DOWN, BASE_Y_UP, baseLiftAnim);
+    baseElevator.position.y = yCur;
+    placeCrabOnTurntable(yCur, -(1.0 - baseLiftAnim) * Math.PI * 2.0, 0);
+    if (baseLiftAnim <= 0.01) {
+      manualRearDoorsOpen = false;
+      updateRearDoorsUI();
+      rearDoorAnim = moveTowards(rearDoorAnim, 0.0, dt * 1.2);
+      if (rearDoorAnim <= 0.0) {
+        robotState = 'UNDERGROUND';
+        placeCrabOnTurntable(BASE_Y_DOWN, 0, 0);
+        setStatus('Robot docked in the deep shaft below the console · arc doors closed');
+        endGameSession();
+      }
+    }
+  } else if (robotState === 'UNDERGROUND') {
+    rearDoorAnim = moveTowards(rearDoorAnim, manualRearDoorsOpen ? 1.0 : 0.0, dt * 1.4);
+    baseElevator.position.y = BASE_Y_DOWN;
+    placeCrabOnTurntable(BASE_Y_DOWN, 0, 0);
+  } else if (robotState === 'DEPLOYED') {
+    rearDoorAnim = moveTowards(rearDoorAnim, manualRearDoorsOpen ? 1.0 : 0.0, dt * 1.4);
+  }
+
+  // Apply curved sliding door arc rotation around Y (origin at 0,0,0 -> slides cleanly into cylinder wall!)
+  if (rearHatchL) rearHatchL.rotation.y =  rearDoorAnim * DOOR_OPEN_RAD;
+  if (rearHatchR) rearHatchR.rotation.y = -rearDoorAnim * DOOR_OPEN_RAD;
+
+  // --- Joystick & Buttons Feedback ---
+  const moveF = (keys.w ? 1 : 0) - (keys.s ? 1 : 0);
+  const moveR = (keys.d ? 1 : 0) - (keys.a ? 1 : 0);
+  if (joystickPivot) {
+    joystickPivot.rotation.x += (-moveF * 0.28 - joystickPivot.rotation.x) * 0.2;
+    joystickPivot.rotation.z += (-moveR * 0.28 - joystickPivot.rotation.z) * 0.2;
+  }
+  ['X', 'Y', 'Z'].forEach((k) => {
+    if (btnPressAnim[k] > 0) btnPressAnim[k] = Math.max(0, btnPressAnim[k] - dt * 4.5);
+    const b = btnRefs[k];
+    if (b) {
+      if (b.userData.baseY === undefined) b.userData.baseY = b.position.y;
+      b.position.y = b.userData.baseY - Math.sin(btnPressAnim[k] * Math.PI) * 0.005;
+    }
+  });
+
+  // --- Deployed Robot Driving & Patrol ---
+  if (robotState === 'DEPLOYED') {
+    if (moveF !== 0 || moveR !== 0) {
+      patrolMode = false; document.getElementById('btnZ').classList.remove('active');
+      crabGroup.rotation.y -= moveR * dt * 2.1;
+      const speed = moveF * dt * 0.90;
+      const nx = crabGroup.position.x + Math.sin(crabGroup.rotation.y) * speed;
+      const nz = crabGroup.position.z + Math.cos(crabGroup.rotation.y) * speed;
+      const distConsole = Math.hypot(nx - CONSOLE_X, nz - CONSOLE_Z);
+      const distBin     = Math.hypot(nx - BIN_POS.x, nz - BIN_POS.z);
+      const binBlocked  = (binRaised || binHatchOpen) ? BIN_R + 0.35 : 0.0;
+      // Allow driving into/out of the console bay ONLY when rear doors are open & aligned with rear portal!
+      const inRearCorridor = (rearDoorAnim > 0.85 && nz < 0.0 && Math.abs(nx) < 0.36);
+      const consoleClear = inRearCorridor || distConsole > 1.05;
+      if (consoleClear && distBin > binBlocked && Math.abs(nx) < 6.0 && nz > -4.8 && nz < 5.0) {
+        crabGroup.position.x = nx; crabGroup.position.z = nz;
+      }
+    } else if (patrolMode) {
+      patrolAngle += dt * 0.48;
+      const px = Math.cos(patrolAngle) * 2.35, pz = -2.15 + Math.sin(patrolAngle) * 1.15;
+      const dx = px - crabGroup.position.x, dz = pz - crabGroup.position.z;
+      crabGroup.position.x += dx * 0.05; crabGroup.position.z += dz * 0.05;
+      crabGroup.rotation.y = Math.atan2(dx, dz);
+    }
+
+    if (waveHopTimer > 0) {
+      waveHopTimer = Math.max(0, waveHopTimer - dt);
+      crabGroup.rotation.x = -Math.sin((1.6 - waveHopTimer) * Math.PI * 2.5) * 0.10;
+      if (waveHopTimer === 0 && !patrolMode) { crabGroup.rotation.x = 0; setStatus('☀ Sunny skies · WASD to drive / X Y Z actions'); }
+    }
+
+    const tailAmp = tailScanTimer > 0 ? 0.24 : 0.04, tailFreq = tailScanTimer > 0 ? 5.8 : 2.0;
+    if (tailScanTimer > 0) {
+      tailScanTimer = Math.max(0, tailScanTimer - dt);
+      if (tailScanTimer === 0 && !patrolMode) setStatus('☀ Sunny skies · WASD to drive / X Y Z actions');
+    }
+    if (crabTailPivots.j1) crabTailPivots.j1.rotation.y = Math.sin(t * tailFreq) * tailAmp;
+    if (crabTailPivots.j2) crabTailPivots.j2.rotation.y = Math.sin(t * tailFreq - 0.7) * tailAmp * 1.15;
+    if (crabTailPivots.j3) crabTailPivots.j3.rotation.y = Math.sin(t * tailFreq - 1.4) * tailAmp * 1.25;
+  }
+
+  updateBeachGame(dt);
+  if (SCR.mode === 'fpv' && (robotState === 'DEPLOYED' || robotState === 'RETURNING') && screenMesh) renderRobotView();
+  if ((screenFrame++ % 2) === 0) {
+    const pct = Math.min(100, Math.round((trashTotal / 32) * 100));
+    updateScreenCanvas(t, statusMode, crabGroup.position, pct, isStormPhase);
+  }
+
+  renderer.render(scene, camera);
+  if (resultCss && resultCss.visible) cssRenderer.render(scene, camera);
+}
+animate();
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  cssRenderer.setSize(window.innerWidth, window.innerHeight);
+});
+</script>
+</body>
+</html>
